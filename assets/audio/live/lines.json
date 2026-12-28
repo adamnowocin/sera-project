@@ -1,0 +1,22 @@
+[
+{"file": "Sera_live_01.mp3", "en": "What exactly are you staring at?", "when": ""},
+{"file": "Sera_live_02.mp3", "en": "Sera Lindholm, Group S. Keep it short, please.", "when": ""},
+{"file": "Sera_live_03.mp3", "en": "Is that cursor yours? It has been circling me for a while.", "when": "cursor"},
+{"file": "Sera_live_04.mp3", "en": "I'm only watching it because it moves. Don't read anything into it.", "when": "cursor"},
+{"file": "Sera_live_05.mp3", "en": "Slower. I'm not a cat.", "when": "shake"},
+{"file": "Sera_live_06.mp3", "en": "Stop waving it around. I'm getting dizzy.", "when": "shake"},
+{"file": "Sera_live_07.mp3", "en": "There's nothing down there. I already checked.", "when": "down"},
+{"file": "Sera_live_08.mp3", "en": "The ceiling is fine. Thank you for your concern.", "when": "up"},
+{"file": "Sera_live_09.mp3", "en": "If that's Cedric over there, tell him I can see him.", "when": "side"},
+{"file": "Sera_live_10.mp3", "en": "Cedric Mercer is hiding something. I have eleven pages of notes.", "when": ""},
+{"file": "Sera_live_11.mp3", "en": "Nobody yawns through a mana exam by accident.", "when": ""},
+{"file": "Sera_live_12.mp3", "en": "I am not obsessed. I am thorough.", "when": ""},
+{"file": "Sera_live_13.mp3", "en": "Group F has weekends off. I have reports.", "when": ""},
+{"file": "Sera_live_14.mp3", "en": "Coffee first. Questions later.", "when": ""},
+{"file": "Sera_live_15.mp3", "en": "That's my nose. Kindly move along.", "when": "nose"},
+{"file": "Sera_live_16.mp3", "en": "I could freeze that cursor, you know.", "when": "cursor"},
+{"file": "Sera_live_17.mp3", "en": "Still there? Good. I mean - it's fine.", "when": "idle", "parts": [["Still there?", 0, 1.2], ["Good.", 1.5, 1.98], ["I mean it's fine.", 2.2, 4.24]]},
+{"file": "Sera_live_18.mp3", "en": "If this is a meeting, it could have been a letter.", "when": ""},
+{"file": "Sera_live_19.mp3", "en": "My ponytail is perfectly straight. It's the angle.", "when": ""},
+{"file": "Sera_live_20.mp3", "en": "Don't tell anyone, but - I like it when it's quiet.", "when": ""}
+]
