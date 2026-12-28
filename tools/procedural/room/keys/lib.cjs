@@ -1,0 +1,9 @@
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
+const root=path.join(__dirname,'../../../../web/sera'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+exports.open=async(o={})=>{const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);r.end();return}r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(d)})});
+await new Promise(k=>srv.listen(0,k));const b=await chromium.launch(),c=await b.newContext({viewport:{width:o.w||1440,height:o.h||900},deviceScaleFactor:o.dpr||1,hasTouch:!!o.touch,colorScheme:o.dark?'dark':'light',reducedMotion:o.still?'reduce':'no-preference'}),p=await c.newPage(),bad=[];
+p.on('pageerror',e=>bad.push(String(e)));p.on('console',m=>m.type()==='error'&&!/404/.test(m.text())&&bad.push(m.text()));
+// Time runs only when tick is called, so every shot is exact.
+if(!o.live)await p.addInitScript(()=>{const raf=window.requestAnimationFrame;let t=0;window.requestAnimationFrame=f=>{window.__f=f;return 0};const real=performance.now.bind(performance);window.__clock=()=>real();performance.now=()=>t;window.__tick=s=>{for(let e=t+s*1000;t<e-1e-6;){t+=1000/60;window.__f(t)}}});
+await p.goto(`http://127.0.0.1:${srv.address().port}/#${o.tab||'room'}`);await p.waitForFunction(()=>document.getElementById('wait').hidden,null,{timeout:50000,polling:100});
+return {p,b,bad,tick:s=>p.evaluate(s=>__tick(s),s),state:()=>p.evaluate(()=>({...Room.state,path:Room.state.path.length})),shot:async f=>fs.writeFileSync(f,Buffer.from((await p.evaluate(()=>document.querySelector('#room canvas').toDataURL('image/png'))).split(',')[1],'base64')),close:async()=>{await b.close();srv.close()}}};

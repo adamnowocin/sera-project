@@ -1,0 +1,2 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas><script src="scene.js"></script>
+<script>const C=document.getElementById('c');window.shot=(j,scale)=>{const [w,h]=SCENE.meta.size;if(C.width!==w*scale){C.width=w*scale;C.height=h*scale;}drawScene(C.getContext('2d'),j,scale);return C.toDataURL('image/png').split(',')[1];};</script>

@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c" width="1440" height="1440"></canvas><script src="head.js"></script>
+<script>const G=document.getElementById('c').getContext('2d');const paint=(key,t)=>{G.fillStyle='#eae6dc';G.fillRect(0,0,1440,1440);drawHead(G,key,t);};
+window.shot=(key,t)=>{paint(key,t);return document.getElementById('c').toDataURL('image/png').split(',')[1];};
+window.fit=async(b64,sides)=>{
+  const im=new Image();im.src='data:image/png;base64,'+b64;await im.decode();
+  const small=document.createElement('canvas');small.width=small.height=480;const g=small.getContext('2d',{willReadFrequently:true}),px=src=>{g.drawImage(src,0,0,480,480);return g.getImageData(0,0,480,480).data;};
+  const ref=px(im).slice(),cost=(key,t)=>{paint(key,t);const a=px(document.getElementById('c'));let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-ref[i]);return s/(480*480*3);};
+  let best=[1e9];for(const [key,dir] of sides)for(let k=0.1;k<0.91;k+=0.04){const c=cost(key,dir*k);if(c<best[0])best=[c,key,+(dir*k).toFixed(2)];}
+  return best;};</script>
