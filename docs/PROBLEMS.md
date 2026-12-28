@@ -1,0 +1,180 @@
+# Problems and how they were solved
+
+What went wrong while making Sera, why, and what helped. Sorted by topic, not by date.
+
+[Drawing](#drawing) · [Eyes and face](#eyes-and-face) · [Turning the head](#turning-the-head) · [Whole figure](#whole-figure) · [Walking](#walking) · [Sofa and desk](#sofa-and-desk) · [Cutting out](#cutting-out) · [The page](#the-page) · [Tried and dropped](#tried-and-dropped) · [What is still not right](#what-is-still-not-right)
+
+## Drawing
+
+**Lines had small bumps when zoomed in.** The first tracer followed the outline of every dark patch, so each pixel of noise became part of the line.
+→ Read the *middle* of the line, write it as a few long curves and let its width change slowly. A person draws a line in one stroke, so the file should hold one stroke.
+
+**The drawing looked soft and poor.** It was read from a small cut-out of a film frame.
+→ Order one 8K picture on a transparent background and read that. Nothing later in the process makes up for a small source.
+
+**The same jacket had a slightly different cream in every pose** and flickered in motion.
+→ One fixed palette for the whole character. The script picks the nearest colour of the *material*, not of the pixel.
+
+**A nose shadow was pink in one drawing and grey in the next; bits of jacket turned up in her hair.** Small areas were given the wrong material.
+→ Look for small patches with a material that differs from everything around them, in all drawings at once, and give them the colour of their surroundings.
+
+**Shoelaces came out as blobs, nails as smudges, the lapel corners round.** Tiny things made of straight lines are more regular than any tracing.
+→ Draw them by hand from simple figures: a lace is a band with round ends, a lapel corner is two lines that meet.
+
+**Fingers too thin after a gap between them was opened.** The gap was cut out of the finger.
+→ Count how many fingers have to fit behind the thumb and how wide each one is, then place the gap. Make the gap transparent instead of painting it in the colour of the wall.
+
+**Books, lamp and wardrobe had ragged edges.** Straight furniture read from a picture is never quite straight.
+→ Furniture edges, books, lamp, pen and mug are drawn with a ruler. Leaning books became upright ones and the titles on the spines were removed.
+
+## Eyes and face
+
+**Grey smudges on the whites of her eyes.** Leftovers of the old iris stayed when the iris became movable.
+→ Paint clean whites first, then the shade of the upper lid as its own shape, then the iris.
+
+**A second row of lashes appeared under her eye when she blinked.** The lid moved down together with its lashes, over lashes that were already there.
+→ Split the closed eye into skin, lash line and hair on top. The skin covers, only one lash line moves.
+
+**The blink looked wrong and too slow.** It was guessed.
+→ Get a picture of the same face with closed eyes, and use it as the end of the movement. Closing takes 2 to 3 drawings, opening more.
+
+**She looked empty when she looked down.** The upper lid hangs lower there and covered the pupil.
+→ The pupil keeps a smallest distance to the upper lid. If there is no room, the iris sinks behind the *lower* lid.
+
+**The far eye broke when her head was turned.** Its iris ran into the corner of the eye and lost its outline, and her eyes no longer looked in the same direction.
+→ Each eye has its own reach, counted from the free space on each side. The near eye goes only a little further than the far one.
+
+**Her face grew into her collar.** Where the chin touches the collar, the reader joined the jaw line with lines of the neck and the lapel.
+→ Read the jaw on its own from the side of the face, where there is only skin. Draw it as one even stroke in front of the clothes and give it a shadow of its own.
+
+**Her mouth looked pasted on when she spoke.** The shapes were invented by code.
+→ A close-up film in which only her mouth moves gives real mouth shapes. The page picks one from the sound of the line.
+
+## Turning the head
+
+**One drawing cut into layers and bent by code looked like a paper puppet.** That is the usual way to do it, and it can only do small angles.
+→ Many real drawings. Today there are 119.
+
+**A grid that mixed three bent drawings all the time looked worse, although it measured better.**
+→ At rest there is always one clean drawing. Bending happens only on the way between two neighbours.
+
+**She could not look down in the middle or on the right.** The first film only had that movement on the left.
+→ Every direction she should look in has to be in a film. The best film is one slow, even loop with no stops: her hair hangs still and she can stop on every drawing.
+
+**Fast turns spoiled the drawings.** Her hair was still flying when the head had stopped.
+→ Slow, constant speed in the prompt, and a sentence that says the hair never swings.
+
+**Her fringe changed its shape between films.** One film drew thin strands, another broad ones.
+→ A paragraph about the fringe in the prompt: the same number of tips, never splitting. Films with another fringe are not mixed.
+
+**Everything jumped a little while she looked around.** On every way there is a moment when one drawing replaces the other, and their lines were up to several pixels apart.
+→ Five things together:
+1. Fit the way to the *lines*, not to the film frames. Contours that were more than 1.2 px off half way fell from about 20 % to 10 % on the head.
+2. Swap lines at once and blend flat shadows softly. A blended line is a double line, a swapped shadow is a flash.
+3. The ponytail is one whole drawing that slides behind her neck. The film shows only parts of it, and other parts in each frame.
+4. Layers overlap by some pixels, or the background shines through in motion.
+5. The speed does not change at a drawing: she leaves it in the direction she came from.
+
+**A still body with a turning head.** Bending the shoulders back did not work.
+→ One torso, and from each drawing only the head, the neck and the ponytail, through masks. The neck goes on below the collar.
+
+## Whole figure
+
+**Her shoulder stretched like rubber when the mouse moved fast.** One drawing per pose was bent by a mesh.
+→ No mesh. Every pose is a loop of real drawings with its own way in and out, and only the irises follow the pointer.
+
+**A pose jumped back to its start with a cross-fade.**
+→ The way back is made of drawings too. Nothing fades.
+
+**Pulling her arms and legs (a rig) gave arms like noodles.** One drawing of an arm cannot be bent at the elbow.
+→ Removed. A rig needs a set of drawings for each limb.
+
+## Walking
+
+**She walked like a robot.** Three causes, found by putting a film of the same route next to the page:
+- She turned on the spot before she set off. → People turn while they walk. The first step already goes in the new direction.
+- One drawing of the ten in a double step was missing, so she stood still for a tenth of a second in every cycle. → Check that every moment of the step has a drawing in every direction.
+- The film had been in slow motion. That gives more drawings, but a stiff body. → Normal speed, a new drawing every 3 frames.
+
+**Treadmill films had no turns.**
+→ A film in which she walks along a path painted on a green floor with a grid. The grid gives her position in metres in every frame. A second film has the same square standing on its corner, for the diagonals.
+
+**Her feet slid.** The figure moved by an average speed.
+→ The boot on the floor stays exactly where it is, and the next drawing is placed by that boot.
+
+**She floated, although each drawing was off by only 1 or 2 cm.** The distance still missing to the goal had been spread evenly over all drawings.
+→ First change the row of steps so that little is missing. Then hide the rest only while a foot is being put down, at most 3 cm a drawing, and nothing while both boots stand.
+
+**She walked a full circle to sit down on a sofa right beside her.** The rule "always turn while walking" was applied everywhere.
+→ When the goal is within reach or behind her, she turns with a few small steps.
+
+**The next drawing was chosen by the nearest angle,** which gave sudden changes and walking in circles.
+→ Plan the whole way at once and look for the cheapest row of drawings. It takes about 0.02 s.
+
+## Sofa and desk
+
+**She stood to attention before she sat down.** The "robot" was in the joins, not in the walk: every way ended upright and every scene began upright.
+→ The last step is already the turn, and the turn runs into sitting down. When she gets up, the first step starts before she is straight.
+
+**Smoothing her skirt before sitting down got lost** when the standing was cut out.
+→ List the gestures in a passage before shortening it, and decide on each one.
+
+**Shadows flickered while she lay down.** Each 8K picture was drawn separately, so every shadow edge was somewhere else.
+→ Fewer and simpler shadows, and shadows that travel with her body through neighbouring drawings.
+
+**Buttons, pocket and hem changed from drawing to drawing.** Same cause.
+→ The front of the jacket is drawn from curves once and carried through all poses. The same goes for the back of the skirt, the ponytail and the hands.
+
+**There was no room for her legs under the desk.** The desk had drawers.
+→ The drawers and the board under the top were removed, and the hidden knee and boot were drawn in.
+
+**The room was too plain next to her.** It was made of boxes drawn by code.
+→ Code draws a flat sketch with the camera of the room, NB3 paints over it without moving anything. This is how furniture and figure fit to the pixel.
+
+## Cutting out
+
+**Light crumbs around her hair, holes in her jacket.** The cream jacket is close to the colour of the wall.
+→ The colour of one pixel does not decide. A closed area bordered by ink is background or figure as a whole. Check every drawing on red.
+
+**White triangles between arm and body.** The script removed only the background that was connected to the outside.
+→ Look for closed gaps separately, and look at all drawings near the hands, not at a sample.
+
+**Green edges on hair, and entirely green flying strands.** Films keep colours at half the resolution of the brightness.
+→ Take the edge from brightness and the colour from inside the strand.
+
+**A light rim along her skirt when she sat on the chair.** Her shadow on the seat no longer had the colour of wood.
+→ Compare with a film frame of the empty chair in the same place.
+
+**The green mask still left traces** on single pictures.
+→ NB3 can return a picture with a transparent background. That is better than any mask for stills. Hundreds of film frames are still cut by script.
+
+## The page
+
+**Zooming cut her in half, and the top of her head was missing at one moment of sitting down.** The sheet she is painted on was as large as the drawing before it.
+→ The sheet takes the size of the drawing it is going to hold, with a margin.
+
+**Holes appeared in her head when she lay down.** Shapes that only touched each other left hairline gaps.
+→ One closed colour lies under all of her, and the shapes go a little beyond their edge.
+
+**WebGL frames were empty when recorded.** The browser clears the canvas after it has been shown.
+→ Draw and read in one call.
+
+## Tried and dropped
+
+| Idea | Why it was dropped |
+| :--- | :--- |
+| A scene drawn only by code, four versions | The face lost its shape in motion |
+| One drawing in layers, bent by code | Looks like cut paper |
+| A mesh over the whole body | Stretches shoulders |
+| A rig to pull her limbs | Arms like noodles, skirt over legs |
+| A 3D model flattened to look drawn | Did not look like her |
+| Film frames enlarged by a neural network, then traced | Worse than new 8K pictures |
+| A turntable film | Looks like a figurine |
+
+## What is still not right
+
+- The ponytail is one drawing that slides, so it does not swing when she looks around.
+- Walking has a fixed set of directions. In the drawn room she takes six fixed ways between three places.
+- The page data is 168 MB. It loads in parts, but a phone on a slow network has to wait.
+- Kling adds a small vent to the back of her jacket, even when told not to.
+- One frame of the gesture in which she tucks a strand of hair behind her ear is blurred.
