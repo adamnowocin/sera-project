@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sera’s room</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="scene.css">
+</head>
+<body>
+<main>
+  <section id="drawn" data-alone>
+    <canvas tabindex="0" aria-label="Sera living in a room drawn with curves. Plus and minus zoom, the arrow keys move the view."></canvas>
+    <div class="caption" aria-live="polite"><p hidden>Sera’s drawings are still loading. She will go in a moment.</p></div>
+    <div class="keys" role="group" aria-label="Sera">
+      <button data-go="home" aria-pressed="true">Stand</button>
+      <button data-go="desk" aria-pressed="false">Sit down</button>
+      <button data-go="sofa" aria-pressed="false">Lie down</button>
+    </div>
+  </section>
+  <aside id="help" aria-label="Controls">
+    <button aria-label="Close the hint">×</button>
+    <p>Click the desk to sit, the sofa to lie down.</p>
+    <p>Click the floor to get up.</p>
+    <p>Zoom with the mouse wheel or two fingers.</p>
+    <p class="board">Keyboard: Tab, arrow keys, + and −.</p>
+  </aside>
+  <p id="wait" role="status">Drawing Sera</p>
+</main>
+<script src="figure.js"></script>
+<script src="set.js"></script>
+<script src="vector.js"></script>
+<script src="drawn.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>

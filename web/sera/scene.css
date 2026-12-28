@@ -1,0 +1,29 @@
+:root { color-scheme: light; --chrome: #f6f3ec; --ink: #222736; --line: #cfc8b8; --gold: #8a6423; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { height: 100dvh; overflow: hidden; overscroll-behavior: none; background: #3a2417; color: var(--chrome); font: 500 16px/1.4 "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+main, section { position: absolute; inset: 0; }
+canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+canvas:focus { outline: none; }
+.tabbing canvas:focus { outline: 3px solid var(--gold); outline-offset: -3px; }
+button { min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 4px; background: var(--chrome); color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--chrome); }
+/* For the keyboard only: out of sight until one of them has the focus. */
+.keys { position: absolute; left: 50%; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: 94%; transform: translateX(-50%); }
+.keys:not(:focus-within), body:not(.tabbing) .keys { opacity: 0; pointer-events: none; }
+#help { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); max-width: calc(100% - 32px); padding: 11px 18px 12px 15px; border-left: 4px solid var(--gold); border-radius: 4px; background: var(--chrome); color: var(--ink); box-shadow: 0 6px 24px rgba(30, 16, 8, .35); font-size: 15px; }
+#help[hidden], #wait[hidden] { display: none; }
+#help p { margin: 3px 0 0; }
+#help p:first-of-type { margin: 0; padding-right: 34px; }
+#help button { position: absolute; top: 0; right: 0; width: 44px; padding: 0; border: 0; background: none; font-size: 24px; line-height: 1; }
+@media (hover: none) { #help .board { display: none; } }
+/* On a phone held sideways the left corner is where her face is. */
+@media (max-height: 480px) and (orientation: landscape) { #help { left: auto; right: max(16px, env(safe-area-inset-right)); } }
+/* Said when she is wanted somewhere before her drawings have come. */
+.caption p { position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); width: max-content; max-width: 92%; margin: 0; padding: 7px 16px; border-radius: 4px; transform: translateX(-50%); background: rgba(34, 39, 54, .88); text-align: center; text-wrap: balance; pointer-events: none; }
+.caption p[hidden] { display: none; }
+#wait { position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); margin: 0; padding: 7px 16px; border-radius: 4px; transform: translateX(-50%); background: rgba(34, 39, 54, .88); color: var(--chrome); pointer-events: none; }
+.missing { padding: 20vh 20px; text-align: center; }
+.missing a { color: inherit; }

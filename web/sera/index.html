@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sera live</title>
+<meta name="claude:search" content="Sera, an interactive anime character: her eyes and head follow the cursor, her whole body takes poses (standing, sitting, lying, walking), and in her room you can walk her around, sit her down at the desk and lay her down on the sofa. In the sofa scene she takes off her shoes and falls asleep. Two more tabs show Sera and the room drawn with SVG curves that stay sharp at any zoom: in one of them she walks, sits down at the desk and lies down on the sofa.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Sera</h1>
+  <nav role="tablist" aria-label="View">
+    <button role="tab" id="tab-gaze" aria-controls="gaze" data-view="gaze">Gaze</button>
+    <button role="tab" id="tab-poses" aria-controls="poses" data-view="poses">Poses</button>
+    <button role="tab" id="tab-room" aria-controls="room" data-view="room">Room</button>
+    <button role="tab" id="tab-sofa" aria-controls="sofa" data-view="sofa">Sofa</button>
+    <button role="tab" id="tab-lines" aria-controls="lines" data-view="lines">Lines</button>
+    <button role="tab" id="tab-drawn" aria-controls="drawn" data-view="drawn">Drawn room</button>
+  </nav>
+</header>
+<main>
+  <section id="gaze" role="tabpanel" aria-labelledby="tab-gaze" hidden>
+    <canvas aria-label="Sera from the waist up, looking at the cursor"></canvas>
+    <div class="caption" aria-live="polite"><p hidden></p></div>
+    <div class="bar">
+      <p>Move the cursor or your finger. Sera follows it with her eyes.</p>
+      <button data-act="talk" aria-pressed="false">Talk</button>
+      <button data-act="roam" aria-pressed="false" aria-keyshortcuts="r" title="Sera looks wherever she likes instead of following the cursor. Shortcut: R">Look around <kbd>R</kbd></button>
+      <button data-act="blink">Blink</button>
+      <button data-act="still" aria-pressed="false" aria-keyshortcuts="b" title="Keeps her head still. Shortcut: B">Eyes only <kbd>B</kbd></button>
+      <button data-act="steady" aria-pressed="false" aria-keyshortcuts="s" title="Her body stands still and only her head turns. Shortcut: S">Body still <kbd>S</kbd></button>
+    </div>
+  </section>
+  <section id="poses" role="tabpanel" aria-labelledby="tab-poses" hidden>
+    <canvas aria-label="Sera from head to toe in the chosen pose"></canvas>
+    <div class="bar">
+      <p>Choose a pose. Her eyes still follow the cursor.</p>
+      <div class="group" role="group" aria-label="Pose"></div>
+    </div>
+  </section>
+  <section id="room" role="tabpanel" aria-labelledby="tab-room" hidden>
+    <canvas tabindex="0" aria-label="Sera’s room with a desk and a sofa. The arrow keys walk her across the floor, Q and E turn her."></canvas>
+    <div class="bar">
+      <p>Click the floor or use the arrow keys and Sera walks there. Drag her sideways (or press Q or E) to turn her around. You can click the desk and the sofa too.</p>
+      <button data-go="desk" aria-pressed="false">Sit at the desk</button>
+      <button data-go="sofa" aria-pressed="false">Lie down on the sofa</button>
+      <button data-act="up" disabled>Get up</button>
+    </div>
+  </section>
+  <section id="sofa" role="tabpanel" aria-labelledby="tab-sofa" hidden>
+    <canvas aria-label="Sera on a blue sofa: she takes off her shoes and lies down"></canvas>
+    <div class="bar">
+      <p>Sera takes off her shoes and lies down for a nap. Click the sofa to make her sit up or lie down again.</p>
+      <button data-way="1" aria-pressed="true">Lie down</button>
+      <button data-way="-1" aria-pressed="false">Sit up</button>
+    </div>
+  </section>
+  <section id="lines" role="tabpanel" aria-labelledby="tab-lines" hidden>
+    <canvas tabindex="0" aria-label="The room and Sera drawn with curves, beside the same drawing as a picture. Plus and minus zoom, the arrow keys move the view, and Shift with the arrow keys moves the divider."></canvas>
+    <div class="bar">
+      <p>On the left the picture, on the right the same drawing made of curves (SVG). Zoom with the mouse wheel or two fingers, and drag the divider.</p>
+      <div class="group" role="group" aria-label="Zoom">
+        <button data-see="whole">Whole</button>
+        <button data-see="face">Face</button>
+        <button data-see="hand">Hand</button>
+        <button data-see="shelf">Shelf</button>
+        <button data-zoom="0.5" aria-label="Zoom out">−</button>
+        <button data-zoom="2" aria-label="Zoom in">+</button>
+      </div>
+      <button data-act="only" aria-pressed="false">Lines only</button>
+      <button data-act="bare" aria-pressed="false">Show shapes</button>
+    </div>
+  </section>
+  <section id="drawn" role="tabpanel" aria-labelledby="tab-drawn" hidden>
+    <canvas tabindex="0" aria-label="Sera living in a room drawn with curves. Plus and minus zoom, the arrow keys move the view."></canvas>
+    <div class="caption" aria-live="polite"><p hidden>Sera’s drawings are still loading. She will go in a moment.</p></div>
+    <div class="bar">
+      <p>Tell Sera what to do. She and the room are drawn with curves (SVG), so you can zoom in while she moves: mouse wheel or two fingers.</p>
+      <div class="group" role="group" aria-label="Sera">
+        <button data-go="home" aria-pressed="true">Stand</button>
+        <button data-go="desk" aria-pressed="false">Sit down</button>
+        <button data-go="sofa" aria-pressed="false">Lie down</button>
+      </div>
+      <div class="group" role="group" aria-label="View">
+        <button data-zoom="0.5" aria-label="Zoom out">−</button>
+        <button data-zoom="2" aria-label="Zoom in">+</button>
+        <button data-act="follow" aria-pressed="true" title="The camera follows Sera and comes closer when she sits or lies down">Follow Sera</button>
+      </div>
+    </div>
+  </section>
+  <p id="wait" role="status">Drawing Sera</p>
+</main>
+<script src="drawing.js"></script>
+<script src="talk.js"></script>
+<script src="gaze.js"></script>
+<script src="figure.js"></script>
+<script src="poses.js"></script>
+<script src="set.js"></script>
+<script src="steps.js"></script>
+<script src="room.js"></script>
+<script src="couch.js"></script>
+<script src="vector.js"></script>
+<script src="lines.js"></script>
+<script src="drawn.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
