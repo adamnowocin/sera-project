@@ -61,7 +61,7 @@ What went wrong while making Sera, why, and what helped. Sorted by topic, not by
 **She could not look down in the middle or on the right.** The first film only had that movement on the left.
 → Every direction she should look in has to be in a film. The best film is one slow, even loop with no stops: her hair hangs still and she can stop on every drawing.
 
-**Her ponytail stood on a stalk when she bowed her head.** In an early still picture (`assets/characters/sera_head_keys/down.jpg`) NB3 bent the head far down, but kept the ponytail as high as it was and filled the gap with a tube of hair.
+**Her ponytail stood on a stalk when she bowed her head.** In an early still picture, no longer in the repository, NB3 bent the head far down, but kept the ponytail as high as it was and filled the gap with a tube of hair.
 → Compare where the hair is tied in every picture: that point is fixed to the skull and moves with it. The drawings of today come from films, in which the head and the ponytail turn together.
 
 **Fast turns spoiled the drawings.** Her hair was still flying when the head had stopped.
