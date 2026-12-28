@@ -1,0 +1,17 @@
+Hand-drawn 2D TV anime in exactly the style of @image_1: clean dark ink outlines, flat cel colours, one soft shadow tone. Keep the woman's face, proportions, hairstyle, costume and every line from @image_1 in every frame. Her face stays sharp and carefully drawn in every frame, with clear blue-grey eyes, also when she is small. No 3D, no CGI, no live action, no text, no music.
+
+One single continuous shot. The camera is completely locked: no pan, no zoom, no cut. The flat green background, the thin lines on the green floor and the dark green path stay exactly as in @image_1 and never move. Nothing else appears: no furniture, no walls, no horizon, no dust, no speed lines. The light on her never changes.
+
+The young woman with the navy ponytail walks round and round along the dark green path on the floor, the way a real person walks at home when she is thinking about something: relaxed, loose, natural, at a normal everyday speed, about two steps in every second, always the same speed. Real human body mechanics: weight falls into every step, the knees give, the hips sway a little, the shoulders turn against the hips, both arms swing loosely from the shoulders with soft elbows and relaxed hands, the head bobs lightly and looks where she is going. The long ponytail swings from side to side with every step and flies out a little in the corners, the pleated skirt and the loose strands of hair follow with a delay. She is never stiff, never like a robot, never like a mannequin, never in slow motion.
+
+The path is a square standing on its corner, so on its four straight sides she always walks diagonally, never straight at the viewer and never straight away. She never stops and never turns round on the spot: every corner is a smooth curve made of normal walking steps, she leans a little into it.
+0-1.2 s: she walks off right away along the near right side of the path, diagonally towards the viewer and to the left, seen in three-quarter view from the front.
+1.2-2.8 s: round the corner closest to the viewer and along the near left side, diagonally away from the viewer and to the left, seen in three-quarter view from behind.
+2.8-4.4 s: round the left corner and along the far left side, diagonally away from the viewer and to the right, seen in three-quarter view from behind, from her other side.
+4.4-6 s: round the farthest corner and along the far right side, diagonally towards the viewer and to the right, seen in three-quarter view from the front.
+6-6.8 s: round the right corner, for a moment with her face to the viewer, back to where she began.
+6.8-15 s: she walks the whole round once more in the same direction, at the same speed, exactly along the path.
+
+She keeps her real size on the floor: smaller when she is far, bigger when she is near, her whole body with both boots and all of her hair always inside the picture. The boots stand firmly on the floor and never slide. Left and right boot always take turns, never the same boot twice. The back of her jacket is plain with one straight seam in the middle, without a slit. Her neck is clean without extra lines. She never speaks, her mouth stays closed, calm neutral expression, both eyes open.
+
+Sound: soft boot steps, quiet room tone.

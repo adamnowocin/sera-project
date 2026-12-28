@@ -1,0 +1,5 @@
+Hand-drawn 2D TV anime in exactly the style of @image_1: clean dark ink outlines, flat cel colours, one soft shadow tone. Keep the woman's face, proportions, hairstyle, costume and every line from @image_1 in every frame. No 3D, no CGI, no live action, no text, no music.
+
+One single continuous shot. The camera is completely locked: no pan, no zoom, no cut. The background is one perfectly flat green colour that never changes: no wall, no floor line, no shadow, nothing else appears. The light on her never changes.
+
+The young woman stands facing the viewer. Both boots stay flat on the ground in exactly the same place from the first frame to the last. A small idle gesture of a real, slightly tired person: soft, unhurried, with natural weight, never stiff, never theatrical. Her expression stays calm and neutral, no smile. There is always exactly one sharp drawing of her, never two poses on top of each other, never a transparent arm. Hands are carefully drawn with five fingers. A seamless loop: the last frame @image_2 is identical to the first frame @image_1.
