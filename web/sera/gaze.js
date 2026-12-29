@@ -25,7 +25,7 @@ const Gaze = (() => {
     vec2 drift(vec2 p) { float a = (p.x - 720.) / 660., s = (p.x - 720.) / 140., h = (p.y - 985.) / 100.; return sway.xy * max(0., 1. - a * a) + vec2(0., turn * s * exp(.5 - s * s / 2. - h * h)); }
     void main() {
       vec2 into = mix(seat.xz, seat.yw, smoothstep(650., 790., at.x)); float low = sway.z > 1.5 ? smoothstep(into.x, into.y, at.y) : 0.;
-      vec2 p = at + far * t * (1. - low), d = (p - face) / vec2(330., 400.);
+      vec2 p = at + far * t, d = (p - face) / vec2(330., 400.);
       float depth = 1.15 * exp(-dot(d, d)) - .15, held = 1. - smoothstep(830., 1060., p.y);
       vec2 j = (p - jaw.xy) / vec2(125., 62.);
       p += lean * depth * held; p.y += jaw.z * exp(-dot(j, j));
@@ -68,7 +68,7 @@ const Gaze = (() => {
   const ALL = `#version 300 es
     in vec2 at; void main() { gl_Position = vec4(at / 720. - 1., 0., 1.); }`;
 
-  let canvas, g, gl, pointer, grid, loose, edges, nodes, dist, next, bend, mix, mesh, count, ways = [], sheets = [], frames = [];
+  let canvas, g, gl, pointer, grid, loose, collar, edges, nodes, dist, next, bend, mix, mesh, count, ways = [], sheets = [], frames = [];
   let from = 462, to = 0, t = 0, speed = 0, route = [], behind = [], enter = [0, 0], leave = [0, 0], target = 462, held = 0, still = false;
   let view = { s: 1, x: 0, y: 0 }, side = 0, cache = new Map(), room = 8, blink = 9, nextBlink = 2, idle = { x: 0, y: 0, until: 0 }, wayOf = '';
   let seen = 0, voice = { shape: '.', chin: 0, stress: 0 }, nod = 0, chin = 0;
@@ -77,11 +77,11 @@ const Gaze = (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k), aside = (yaw, pitch) => yaw * lerp(ASIDE[0], ASIDE[1], soft(clamp((pitch - ASIDE[2]) / (ASIDE[3] - ASIDE[2]), 0, 1)));
   const link = (a, b) => edges.get(a + '-' + b), length = (a, b) => link(a, b).far;
 
-  function map(list) {
+  function map(list, neck) {
     edges = new Map(); nodes = Object.keys(AIM).map(Number);
-    for (const [a, b, far, [x, y], there, back, ...tail] of list) {
-      const l = Math.max(far, 14);
-      edges.set(a + '-' + b, { far: l, go: [x / l, y / l], move: [there, back], tail }); edges.set(b + '-' + a, { far: l, go: [-x / l, -y / l], move: [back, there], tail: [...tail].reverse() });
+    for (const [i, [a, b, far, [x, y], there, back, ...tail]] of list.entries()) {
+      const l = Math.max(far, 14), sides = neck[i];
+      edges.set(a + '-' + b, { far: l, go: [x / l, y / l], move: [there, back], tail, sides }); edges.set(b + '-' + a, { far: l, go: [-x / l, -y / l], move: [back, there], tail: [...tail].reverse(), sides: [...sides].reverse() });
     }
     dist = {}; next = {};
     for (const a of nodes) { dist[a] = {}; next[a] = {}; for (const b of nodes) { const e = link(a, b); dist[a][b] = a === b ? 0 : e ? e.far : Infinity; if (e) next[a][b] = b; } }
@@ -116,7 +116,7 @@ const Gaze = (() => {
     count = tri.length;
     const points = gl.createBuffer(), order = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, points); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(at), gl.STATIC_DRAW);
-    mesh = [0, 1, 2, 3].map(() => {
+    mesh = [0, 1, 2, 3, 4, 5].map(() => {
       const v = gl.createVertexArray(), far = gl.createBuffer(); gl.bindVertexArray(v);
       gl.bindBuffer(gl.ARRAY_BUFFER, points); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, far); gl.bufferData(gl.ARRAY_BUFFER, n * n * 8, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
@@ -131,7 +131,7 @@ const Gaze = (() => {
     await App.script('data/head.js');
     const head = await Drawing.load(window.HEAD);
     delete window.HEAD;
-    grid = head.grid; loose = head.loose; map(head.edges);
+    grid = head.grid; loose = head.loose; map(head.edges, head.neck.ways); collar = head.neck.row;
     gl = canvas.getContext('webgl2', { antialias: false, alpha: true });
     if (gl) {
       setup();
@@ -357,6 +357,17 @@ const Gaze = (() => {
     return out;
   }
 
+  // Her neck stays in the collar while her face goes a long way: its sides go straight from where they are in one drawing to where they are in the other.
+  function upright(far, [x0, x1, y0, y1], sides) {
+    const out = new Float32Array(far.length), n = grid + 1, rows = sides.length / 2, step = (v, a, b) => soft(clamp((v - a) / (b - a), 0, 1));
+    for (let i = 0; i < n * n; i++) {
+      const x = i % n * SIZE / grid, y = Math.floor(i / n) * SIZE / grid, right = step(x, 650, 790), k = clamp(Math.floor(i / n) - collar, 0, rows - 1);
+      const own = 1 - step(y, lerp(x0, x1, right), lerp(y0, y1, right));
+      out[2 * i] = far[2 * i] * own + lerp(sides[k], sides[k + rows], right) / 10; out[2 * i + 1] = far[2 * i + 1] * own;
+    }
+    return out;
+  }
+
   function draw(shut) {
     const A = sheet(from), B = to ? sheet(to) : null;
     eyes(A, shut); mouth(A, from); if (B) { eyes(B, shut); mouth(B, to); }
@@ -367,6 +378,7 @@ const Gaze = (() => {
     if (B && way !== wayOf) {
       wayOf = way; const e = link(from, to);
       [...e.move, ...e.tail].forEach((at, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, mesh[i].far); gl.bufferSubData(gl.ARRAY_BUFFER, 0, ways[at] ||= i < 2 ? Drawing.shifts(at, grid) : finer(Drawing.shifts(at, grid / loose))); });
+      [from, to].forEach((n, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, mesh[4 + i].far); gl.bufferSubData(gl.ARRAY_BUFFER, 0, upright(ways[e.move[i]], Drawing.info(n).seat, e.sides[i])); });
     }
     const a = Drawing.info(from), b = Drawing.info(to || from), { p, u } = bend, p1 = Talk.mouth(from), p2 = Talk.mouth(to || from), rest3 = [0, 0, 0];
     const jaw = p1 ? [lerp(p1.x, p2.x, t), lerp(p1.y, p2.y, t) + 84, chin] : rest3;
@@ -377,7 +389,7 @@ const Gaze = (() => {
       if (!d) return;
       gl.bindFramebuffer(gl.FRAMEBUFFER, frames[i].f); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
       for (const l of layers(d, i ? to : from, i ? from : to || from, k)) {
-        within(l.box, l.moves ? 110 : 40); gl.bindVertexArray(mesh[l.own ? i + 2 : i].v);
+        within(l.box, l.moves ? 110 : 40); gl.bindVertexArray(mesh[l.own ? i + 2 : l.seat ? i + 4 : i].v);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, l.m || blank); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, l.x);
         gl.uniform4fv(u.pick, l.pick || [0, 0, 0, 1]); gl.uniform4fv(u.crop, l.crop || [0, 0, 1, 1]);
         gl.uniform1f(u.lies, l.lies ? 1 : 0); gl.uniform1f(u.t, l.moves && !l.slides ? k : 0); gl.uniform2fv(u.lean, l.moves ? [lean.x + bow(0), lean.y + nod + bow(1)] : [0, 0]); gl.uniform3fv(u.jaw, l.moves ? jaw : rest3); gl.uniform3f(u.sway, ...l.seat ? [sway[0] - aside(...AIM[i ? to : from]), 0] : sway, l.follows || 0); gl.uniform1f(u.turn, l.seat ? 0 : turn); gl.uniform4fv(u.seat, l.seat || [0, 0, 0, 0]);

@@ -94,7 +94,7 @@ What went wrong while making Sera, why, and what helped. Sorted by topic, not by
 6. The neck is a layer of its own, skin between two even lines, from the jaw down behind the collar. Where the drawing of the head brings the first bit of such a line, the rest goes on from there, at the same width. The head ends in the row where the outline of the chin turns into the side of the neck. If it takes more of that side along, two lines run next to each other. The end of the collar goes behind the neck, because the neck is somewhere else in every drawing and the clothes are not.
 7. A lock begins further up, behind the head. Half way between two drawings head and lock can come apart by a pixel or two, and the background flashed in the crack. A strip of hair behind the head, 44 pixels up and 5 pixels narrower on each side, closes it and cannot be seen at rest. Gaps narrower than about 5.5 pixels are closed softly in the last drawing step with the darkest line next to them: fully up to 3 pixels, then less and less. A hard limit would switch specks on and off in motion. Lonely faint traces with nothing around them are dropped.
 8. On the outside of the hair everything above the lock stays as it was drawn. The rule that removes crumbs had shortened the thin curved ends of the small side locks. A thin part that grows out of the hair and ends in a point is not a crumb. Neither is an ear.
-9. Torn places that no rule repairs are drawn by hand: a few points per curve, one line width (`HAND` in `strands.py`, 23 drawings).
+9. Torn places that no rule repairs are drawn by hand: a few points per curve, one line width (`HAND` in `strands.py`, 56 drawings).
 10. Look for gaps in a mask in its shapes, not in its pixels. Filling a polygon on a bitmap also paints its rim, so a slit narrower than two pixels disappears there and still shines through on the page. Small holes in the outline of the head are closed in the polygon itself.
 11. Clothes that stay in place uncover things. In the film her shoulder hid the end of the ponytail; now it showed beside the shoulder, cut off by a straight line. Every strand of it ends in its own point now (`tip()`).
 12. The check is a sheet of close-ups of all 238 places where a lock begins, on pink. It shows holes in the cheek, leftovers of the collar in her hair, strands cut off flat and single thorns. A second sheet puts the old page above the new one, also for places the change was not meant to touch. That one showed teeth on her chin that nobody had looked for, and later the shortened side locks. At the end a script (`tools/procedural/svg/holes.cjs`) goes through all 129 ways in several positions and lists closed holes with background in them.
@@ -118,6 +118,19 @@ What went wrong while making Sera, why, and what helped. Sorted by topic, not by
 
 **A grey rectangle flashed on her cheek half way between two drawings.** On ten ways a lock changes from behind the head to in front of it, and the edge that the cheek normally hides showed through.
 → On these ways the hidden edge runs along the outline of the cheek (`tucked()`).
+
+**The shine in her hair came and went between neighbouring drawings.** The film shows a highlight brighter in one frame and darker in the next, so the tracing found it in one drawing and not in its neighbour.
+→ Every highlight is carried to the neighbouring drawing through the mesh that bends one into the other, and those without a partner are listed. Two causes came out. In 617 and 433 to 439 large highlights had been read as plain hair; they have their colour back (`relit()`). At the edge of the hair a streak really does end; it now goes on for a few more drawings, narrower each time (`faded()`, `FADES`).
+→ `faded()` first drew extra strokes beside her face. It only works on the strip along the edge of the hair now, 19 pixels wide, and only on the upper part of the head.
+→ Shine without a partner went down from 79,000 to 60,000 square pixels over all ways. What is left is mostly the same streak with a different length.
+
+**The thin strand at her temple disappeared from one drawing to the next.** It is one shape over a dozen drawings, but the tracing lost it or cut it off wherever it lay close to the rest of the hair.
+→ It is typed in as two curves on 20 drawings (`STRAND`). Half way between two drawings both lead the outer edge of the hair to the same place (`met()`). At the worst spot the outline used to jump by 4,150 square pixels, now by 820.
+→ Used on every way, `met()` made those worse on which the ponytail changes. It stays on the ten ways where the measurement improved (`MEET`).
+
+**Her neck jumped when she looked down and turned her head.** The neck was bent with the same mesh as the face. When she looks down her chin travels far, and it took the neck along.
+→ The neck has a mesh of its own (`upright()` in `gaze.js`). For every way `guided()` works out where its two sides lie half way in both drawings and leads them to one place. They are 0.2 pixels apart now (median of 258 sides, 4.3 at most); it was 4.6, and 58 at most.
+→ The neck then no longer moved with the lock beside it, and on six ways a gap opened between the two. On ten drawings the dark hair behind the neck goes on a little way under the lock (`backed()`, `BACK`). When one part gets a movement of its own, compare the gaps on all ways before and after.
 
 ## Whole figure
 
@@ -217,7 +230,8 @@ What went wrong while making Sera, why, and what helped. Sorted by topic, not by
 
 ## What is still not right
 
-- The ponytail is one drawing that slides, so it does not swing when she looks around.
+- The ponytail is one drawing that slides, so it does not swing when she looks around. On some ways its tip still jumps.
+- The same highlight can be longer in one drawing of the head than in the next.
 - Walking has a fixed set of directions. In the drawn room she takes six fixed ways between three places.
 - The page data is 168 MB. It loads in parts, but a phone on a slow network has to wait.
 - Kling adds a small vent to the back of her jacket, even when told not to.

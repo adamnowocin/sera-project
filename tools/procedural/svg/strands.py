@@ -302,7 +302,7 @@ def tidy(head, want, face, ears, lines, inky, line, locks, ear):
     rest = mass&low&~grow(skin,2); w[rest&(cv2.distanceTransform((out|over|~low).astype(np.uint8),2,5)<RIM)] = line
     slit = by&~out&~over&(cv2.morphologyEx((rim|over|mass).astype(np.uint8),cv2.MORPH_CLOSE,ball(3))>0)&grow(rim,4); out |= slit; w[slit] = line; return out,w
 
-SKIN,DIM = '#ffe1c7','#dda290'; LINE,DARK = settle.LINE,settle.DARK; WIDE = 8          # the line at the side of the neck
+SKIN,DIM = '#ffe1c7','#dda290'; LINE,DARK = settle.LINE,settle.DARK; WIDE,EDGE = 8,7.4          # the line at the side of the neck where the old one is looked for, and as it is drawn
 def drifted(yaw,pitch): k = np.clip((pitch-ASIDE[2])/(ASIDE[3]-ASIDE[2]),0,1); return yaw*(ASIDE[0]+(ASIDE[1]-ASIDE[0])*k*k*(3-2*k))          # as in gaze.js: how far the clothes go to the side
 HOME,SEAT = (587.,853.),985          # where the neck stands in the collar of the one set of clothes, and from which row down it always does: above it goes with her head
 def big(m, least): l,s = bits(m); return np.isin(l,[j for j in range(1,len(s)) if s[j,4]>=least])
@@ -488,7 +488,7 @@ def clear(n):
     new = grow(new,3); new = cv2.morphologyEx(np.pad(new,20).astype(np.uint8),cv2.MORPH_CLOSE,ball(9))[20:-20,20:-20]>0; new &= ~(grow(above,8)&(line<np.where(np.arange(SIZE)<SIZE//2,*(TOP[i]-1 for i in sides)))&~grow(big(head&~was,60),4)&~grow(hung,5)); l,s = bits(~new); new |= np.isin(l,[j for j in range(1,len(s)) if s[j,4]<400])|grow(gap,1); new = new&~kept|grow(cloths,1)|grow(tips,3)|grow(pits,2); patch = layers(want,names,new&head&~((t==0)&was&~gone&(want==col)),top,head&~air); shape = lambda m: jaw.solid(head_.curves(outline(m,top))) if m.any() and outline(m,top) else None; E = shape(new); W = shape(head&grow(new,8)); W = W.intersection(E) if W is not None and E is not None else None
     out = dict(patch=patch,over=over,jaw=extra,blunt=blunt,head=jaw.turn(d['cut']['head'],lambda g: (lambda g: g.union(W) if W is not None else g)(g.difference(E) if E is not None else g)))
     # the neck: skin all over between two lines, from under her head down to where the blouse closes; where the head brings the first bit of such a line, the rest goes on from there
-    wide_ = [np.full(len(y),WIDE+1.),np.full(len(y),WIDE+1.)]
+    wide_ = [np.full(len(y),EDGE+1.),np.full(len(y),EDGE+1.)]
     if up:
         mark = head&~air&(want==code[LINE])
         for r,q in ((0,-1),(1,1)):
@@ -498,20 +498,20 @@ def clear(n):
                 if not len(w): continue
                 e = w[::-q]; n_ = int(np.argmax(np.r_[np.abs(np.diff(e))>1,True]))+1
                 if n_<14: found.append((v,e[0]+(q>0),n_))
-            if len(found)>6: v,u,n_ = np.array(found[-8:-3]).mean(0); fade = np.exp(-(np.maximum(y-v,0)/110)**2); n_ = np.clip(n_,6,11); wide_[r] = (WIDE+1)+(n_-WIDE-1)*fade; x[r] = x[r]+float(np.clip(u-(x[r][int(v)-700]+q*WIDE),*((-3,3) if sure.get(r) else (-14,14))))*fade
+            if len(found)>6: v,u,n_ = np.array(found[-8:-3]).mean(0); fade = np.exp(-(np.maximum(y-v,0)/110)**2); n_ = np.clip(n_,6,11); wide_[r] = (EDGE+1)+(n_-EDGE-1)*fade; x[r] = x[r]+float(np.clip(u-(x[r][int(v)-700]+q*EDGE),*((-3,3) if sure.get(r) else (-14,14))))*fade
         inside = disc(np.vstack([np.c_[x[0],y],np.c_[x[1],y][::-1]]))
     known = inside&(t==3)&(k|loose|whose)&~gone&np.isin(col,(code[SKIN],code[DIM])); vote = lambda q: [cv2.GaussianBlur((known&(col==code[c])).astype(np.float32),(0,0),q) for c in (SKIN,DIM)]; pick = lambda v,least,other: np.where(v[0]+v[1]>least,np.where(v[0]>v[1],code[SKIN],code[DIM]),other); tone = pick(vote(5),.4,pick(vote(12),.01,nearest(known,col)[0])); skin = np.zeros_like(h); mid = int(x[0][0]+x[1][0])//2; strips = []
     film,seat,start = [e.copy() for e in x],[],[]
     for r,e,q in zip((0,1),x,(-1,1)):
-        c = (e+q*WIDE/2).astype(int); r0 = next((j for j in range(int(930-y[0]),-1,-1) if head[y[j],c[j]-3:c[j]+4].all()),60); r0 = max(0,(top_[r]-int(y[0]) if r in top_ else r0)-(2 if r in corner else 14)); r0 = r0 if r in corner else next((j for j in range(r0,min(r0+15,len(y))) if head[y[j],int(e[j]+q*WIDE)]),r0); start.append(r0); seat.append(int(y[r0])+12)
+        c = (e+q*EDGE/2).astype(int); r0 = next((j for j in range(int(930-y[0]),-1,-1) if head[y[j],c[j]-3:c[j]+4].all()),60); r0 = max(0,(top_[r]-int(y[0]) if r in top_ else r0)-(2 if r in corner else 14)); r0 = r0 if r in corner else next((j for j in range(r0,min(r0+15,len(y))) if head[y[j],int(e[j]+q*EDGE)]),r0); start.append(r0); seat.append(int(y[r0])+12)
     turned = np.clip(AIM[n][0]/SIDE,-1,1); seat += [max(int(SEAT-35*max(0,turned*(1-2*r))),seat[r]+80) for r in (0,1)]          # sooner on the near side, where the collar comes up
     for r,e in enumerate(film): w = np.clip((y-seat[r])/(seat[2+r]-seat[r]),0,1); home = HOME[r]+drifted(*AIM[n]); x[r] = e+w*w*(3-2*w)*(home+np.clip(.15*(e[-50]-home),-6,6)-e)
     for r,e,q in zip((0,1),x,(-1,1)):          # every line comes out from under something
         if (n,r) in JOIN: v,off_ = JOIN[n,r]; w = np.clip((y-v)/110,0,1); x[r] = e = e+off_*(1-w*w*(3-2*w))
-        c = (e+q*WIDE/2).astype(int); start[r] = next((j for j in range(start[r],max(start[r]-130,-1),-1) if (head|seen_)[y[j],c[j]-4:c[j]+5].all()),start[r]) if r not in corner else start[r]
+        c = (e+q*EDGE/2).astype(int); start[r] = next((j for j in range(start[r],max(start[r]-130,-1),-1) if (head|seen_)[y[j],c[j]-4:c[j]+5].all()),start[r]) if r not in corner else start[r]
     inside = disc(np.vstack([np.c_[x[0],y],np.c_[x[1],y][::-1]])); u = film[0][:,None]+(np.arange(SIZE)-x[0][:,None])*((film[1]-film[0])/(x[1]-x[0]))[:,None]; under = np.where(head.any(0),SIZE-1-head[::-1].argmax(0),y[0]); w = np.clip((y[:,None]-under)/90,0,1); u = np.arange(SIZE)+(u-np.arange(SIZE))*w*w*(3-2*w); tone[y] = np.take_along_axis(tone[y],np.rint(u).astype(int).clip(0,SIZE-1),1)          # her shadow goes along
     for r,e,q in zip((0,1),x,(-1,1)):
-        r0 = start[r]; bar = np.vstack([np.c_[e+q*(WIDE-wide_[r]),y][r0:],np.c_[e+q*WIDE,y][r0:][::-1]]); both = disc(bar)|seen_; web = (cv2.morphologyEx(np.pad(both,9).astype(np.uint8),cv2.MORPH_CLOSE,ball(1))[9:-9,9:-9]>0)&~both&grow(disc(bar),3); strips.append([LINE,text(bar-(0,top))])          # no slit of light where a lock falls close by
+        r0 = start[r]; bar = np.vstack([np.c_[e+q*(EDGE-wide_[r]),y][r0:],np.c_[e+q*EDGE,y][r0:][::-1]]); both = disc(bar)|seen_; web = (cv2.morphologyEx(np.pad(both,9).astype(np.uint8),cv2.MORPH_CLOSE,ball(1))[9:-9,9:-9]>0)&~both&grow(disc(bar),3); strips.append([LINE,text(bar-(0,top))])          # no slit of light where a lock falls close by
         l,s = bits(cv2.dilate(web.astype(np.uint8),np.ones((7,3)))); web &= np.isin(l,[j for j in range(1,len(s)) if s[j,3]>24]); web = grow(web,1)&~inside; strips += [[LINE,p] for p in [outline(web,top)] if p]
         half = np.s_[y[r0]:,:mid] if q<0 else np.s_[y[r0]:,mid:]; skin[half] = grow(inside,1)[half]
     skin |= (grow(opened(inside&k&(t==3),2),2)|((line>=y[min(start)])&~grow(t==0,12)))&grow(inside,1)          # under a lock too: her neck can move behind it
@@ -523,7 +523,7 @@ def clear(n):
         if low.sum()>40 and G is not None: out['head'] = jaw.turn(out['head'],lambda g: g.union(G))
     line = np.arange(SIZE)[:,None]; under = []
     for r in (0,1):
-        w = nape(n,r,translate(scale(jaw.solid(head_.curves(out['head'])),1/UNIT,1/UNIT,origin=(0,0)),0,top),(inside|disc(np.vstack([np.c_[x[r],y],np.c_[x[r]+(2*r-1)*WIDE,y][::-1]])))&(line>=y[start[r]]),rows(sides[r],V[sides[r]])[1],(t==3)&h)
+        w = nape(n,r,translate(scale(jaw.solid(head_.curves(out['head'])),1/UNIT,1/UNIT,origin=(0,0)),0,top),(inside|disc(np.vstack([np.c_[x[r],y],np.c_[x[r]+(2*r-1)*EDGE,y][::-1]])))&(line>=y[start[r]]),rows(sides[r],V[sides[r]])[1],(t==3)&h)
         if w is None: continue
         put = lambda c,g: [c,''.join(text(np.array(q.exterior.coords)-(0,top)) for q in getattr(g,'geoms',[g]) if q.area>4)]; own = lambda g: scale(translate(g,0,-top),UNIT,UNIT,origin=(0,0)); plus,minus = own(unary_union([g for _,g in w[0]])),own(w[1])
         out['patch'] = out['patch']+[put(c,g) for c,g in w[0] if g.area>4]; out['head'] = jaw.turn(out['head'],lambda g: g.difference(minus).union(plus)); under += [put(c,g) for c,g in w[2]]
@@ -601,7 +601,9 @@ HAND = {72: [(LINE,[(880.5,680),(885,669),(892.4,669),(892.4,680)]), (LINE,[(872
     421: [(DIM,[(872,783),(886.5,783),(884,798),(872,798)])],
     420: [('#ffe1c7',[(965,650),(984,650),(987,687),(960,687)])],
     425: [(DIM,[(872.3,792),(875.8,792),(876.2,790.5),(877.4,783.6),(876.5,782.3),(873,784)]), ('#3b4051',[(1034,612),(1060,606),(1052,626),(1042,645),(1038,643),(1034,623)]), ('pen',[(1062.5,596),(1058,611),(1051,628),(1042,646),(1037.5,660)])],
-    428: [('#ffe1c7',[(932,646),(937.4,646),(937.4,652.4),(932,652.4)])],
+    427: [('bare',[(376,474),(381.4,474),(381.6,488),(376,488)]), ('bare',[(378,522),(382.6,522),(383,533),(378,533)]), ('bare',[(384,560),(387.5,560),(387.8,570),(384,570)])],
+    614: [('bare',[(600,812),(624,812),(622.5,830),(618,851),(600,851)]), ('line',[(612,817),(612.6,810),(613.2,806)])],
+    428: [('bare',[(364.6,538),(366.8,548),(369.6,560),(373.6,573),(378,585),(383,597),(388,608),(393,618),(370,618),(355,560),(355,538)]), ('#ffe1c7',[(932,646),(937.4,646),(937.4,652.4),(932,652.4)])],
     71: [('hem',[(921,783),(905,797),(890,813),(876,829),(871,834.5)])],
     424: [(DIM,[(880.4,763),(880.2,764.5),(885,767),(889.3,767),(890.9,759.8),(892.6,753),(887,757.5)]), (DIM,[(874.5,778),(877,778),(877,782),(874.5,782)]), ('hem',[(923,802),(897,820),(871.5,838)])],
     430: [(DIM,[(563.2,802),(568,802),(567.5,799),(565,788),(562,779),(561.5,778.6),(560.2,780.5),(561.2,791)])],
@@ -620,7 +622,7 @@ HAND = {72: [(LINE,[(880.5,680),(885,669),(892.4,669),(892.4,680)]), (LINE,[(872
     446: [(LINE,[(568,878),(569.5,878),(573.1,897),(573.1,900),(567,900)])],
     456: [(DARK,[(565.5,824),(573,834),(574.6,880),(577.6,944),(576,949),(568,900)])],
     467: [(DARK,[(870,825),(868,860),(863.5,941),(861.8,939),(863.6,880),(865.5,830)])],
-    461: [('bare',[(950.6,752.5),(956.9,752.5),(958.1,782.2),(944.1,782.2)]), ('skin',[(956.2,743.8),(949.4,758.8),(938.8,774.4),(936.2,780.6),(941.6,788.4),(947.5,771.2),(951.2,752.5)]), ('line',[(922.2,830),(931.6,808.8),(940.9,790),(947.5,771.2),(951.2,752.5)]), ('wisp',[(950,727.5),(946.9,743.1),(941.2,758.8),(933.1,772.8),(921.2,789.1)],[(961.9,727.5),(956.2,743.8),(949.4,758.8),(938.8,774.4),(921.2,789.1)])],
+    461: [('bare',[(386.4,664),(390,676),(395,688),(401,699),(408,709),(413.6,716),(414.4,737),(405,737),(380,700),(378,664)]), ('#3b4051',[(1037.2,604.8),(1041.2,616),(1042.8,636),(1042.4,660),(1040,680),(1036.4,696),(1035.6,672),(1035.6,640),(1036.4,616)]), ('bare',[(950.6,752.5),(956.9,752.5),(958.1,782.2),(944.1,782.2)]), ('skin',[(956.2,743.8),(949.4,758.8),(938.8,774.4),(936.2,780.6),(941.6,788.4),(947.5,771.2),(951.2,752.5)]), ('line',[(922.2,830),(931.6,808.8),(940.9,790),(947.5,771.2),(951.2,752.5)]), ('wisp',[(950,727.5),(946.9,743.1),(941.2,758.8),(933.1,772.8),(921.2,789.1)],[(961.9,727.5),(956.2,743.8),(949.4,758.8),(938.8,774.4),(921.2,789.1)])],
     462: [('bare',[(936.2,770.6),(946.9,770.6),(946.9,810),(922.5,810),(927.5,795.3)]), ('skin',[(946.9,726.6),(940,743.8),(929.1,764.1),(926.2,769.4),(929.1,780.6),(931.9,782.5),(937.8,767.2),(942.2,750)]), ('line',[(915.9,817.2),(924.4,798.4),(931.6,782.8),(937.8,767.2),(942.2,750)]), ('wisp',[(940.9,709.4),(936.6,728.8),(929.4,750.6),(920.3,771.9),(904.7,794.4)],[(954.1,709.4),(946.9,726.6),(940,743.8),(929.1,764.1),(905,793.8)])],
     464: [('bare',[(463.8,745.6),(466.9,748.8),(479.4,789.4),(486.9,811.9),(463.8,811.9)]), ('line',[(503.8,847.2),(490,820.6),(479.4,794.1),(470.6,767.5),(462.5,745)])],
     602: [(LINE,[(583,775),(590.5,775),(591,798),(586,800)])],
@@ -640,15 +642,46 @@ HAND = {72: [(LINE,[(880.5,680),(885,669),(892.4,669),(892.4,680)]), (LINE,[(872
     629: [(LIGHT,[(820.3,809),(825.5,809),(822.5,812.5),(820.4,816.5)]), (DIM,[(832.4,815),(830,815.6),(827,817.5),(824.6,820.5),(824,824),(832,824)]), (LINE,[(842,805.8),(834,806.2),(829,807.3),(825,809.6),(822.3,812.8),(819.5,817),(819,822),(824.3,821.5),(826.5,817.7),(830,815.2),(833.5,814.3),(842,813.5)])],
     615: [('#3b4051',[(629.4,806),(639,806),(639,836.5),(629.4,836.5)]), ('pen',[(628,793),(628,812),(628.3,836),(628.7,862)])],
     616: [('#222838',[(558,838),(582,838),(582,873),(558,873)])],
-    620: [('wisp',[(515,833.1),(519.1,851.9),(523.8,869.1),(532.8,886.2),(545.3,903.4)],[(496.9,833.1),(506.2,849.4),(516.2,867.5),(528.8,886.2),(545.3,903.4)])],
-    621: [('skin',[(931.9,842.5),(920,863.8),(904.1,888.8),(896.2,901.9),(898.8,916.2),(911.9,900.6),(923.1,882.5),(930.6,863.8)]), ('line',[(887.5,936.2),(897.8,917.5),(911.9,900.6),(923.1,882.5),(929.4,863.8)]), ('wisp',[(918.8,826.2),(915,843.4),(909.7,862.2),(899.4,885.6),(876.6,921.6)],[(938.4,826.2),(931.2,843.4),(920,863.8),(904.1,888.8),(876.6,921.6)])],
+    620: [(LINE,[(421,757),(431.5,762.5),(431.5,815),(427,805),(423,783)]), ('wisp',[(515,833.1),(519.1,851.9),(523.8,869.1),(532.8,886.2),(545.3,903.4)],[(496.9,833.1),(506.2,849.4),(516.2,867.5),(528.8,886.2),(545.3,903.4)])],
+    621: [('bare',[(388,800),(396.9,800),(396.9,832),(388,832)]), ('skin',[(931.9,842.5),(920,863.8),(904.1,888.8),(896.2,901.9),(898.8,916.2),(911.9,900.6),(923.1,882.5),(930.6,863.8)]), ('line',[(887.5,936.2),(897.8,917.5),(911.9,900.6),(923.1,882.5),(929.4,863.8)]), ('wisp',[(918.8,826.2),(915,843.4),(909.7,862.2),(899.4,885.6),(876.6,921.6)],[(938.4,826.2),(931.2,843.4),(920,863.8),(904.1,888.8),(876.6,921.6)])],
     622: [('bare',[(1002.5,760),(996,771),(985.5,787.5),(966.5,814.5),(985,816),(1012,790),(1012,760)]), ('pen',[(1001.5,755),(996.5,765),(982,787),(964.5,812.5)])],
     625: [('bare',[(382.6,868.1),(384.5,869.7),(390.4,888.4),(399.8,909.4),(415.1,931.9),(404.5,933.8),(384.5,915)]), ('line',[(437.6,956.2),(416.4,933.8),(399.8,909.4),(390.4,888.4),(383.6,866.6)])],
     631: [(LINE,[(743.4,753),(750.4,753),(750.2,779),(742.4,779)]), ('skin',[(744.4,757.2),(743.9,756.2),(738.2,772.5),(727,800.6),(720.8,816.2),(723.9,838.1),(740,838.1),(744,781.9),(743.2,779.5)]), ('wisp',[(724.5,753.8),(720.1,778.8),(712,808.4),(703.6,833.4),(693.2,855.3)],[(743.9,753.8),(738.2,772.5),(727,800.6),(713.9,828.8),(693.2,855.3)])],
-    648: [('bare',[(941.9,783.1),(948.8,783.1),(951.9,833.8),(926.2,833.8),(931.2,822.2)]), ('bare',[(479.4,760),(483.8,760),(502.5,811.2),(486.9,820.6),(480,792.5)]), ('skin',[(950.9,758.1),(942.2,773.8),(930.6,794.1),(926.2,802.5),(930,811.9),(935,811.9),(940,794.1),(942.5,776.9)]), ('skin',[(485.6,749.4),(496.9,767.5),(510,787.8),(514.4,797.2),(511.2,811.9),(505.6,808.1),(491.9,778.4),(483.8,756.6)]), ('line',[(918.8,847.2),(927.5,829.4),(935,811.9),(940,794.1),(942.5,776.9)]), ('line',[(522.5,847.2),(509.7,823.8),(500.3,800.3),(491.6,778.4),(483.8,756.6)]), ('wisp',[(941.9,757.5),(939.4,765.9),(935.6,775.3),(925.9,795.6),(907.8,823.1)],[(951.2,757.5),(947.2,765.9),(942.2,774.4),(930.6,794.1),(907.8,823.1)]), ('wisp',[(493.8,733.1),(498.1,748.8),(504.4,767.5),(515,789.4),(529.7,810.6)],[(476.9,733.1),(485.6,749.4),(496.9,767.5),(510,787.8),(529.7,810.6)])],
+    648: [(LINE,[(400,687),(411,710.5),(411,728),(407,722),(403,706)]), ('bare',[(941.9,783.1),(948.8,783.1),(951.9,833.8),(926.2,833.8),(931.2,822.2)]), ('bare',[(479.4,760),(483.8,760),(502.5,811.2),(486.9,820.6),(480,792.5)]), ('skin',[(950.9,758.1),(942.2,773.8),(930.6,794.1),(926.2,802.5),(930,811.9),(935,811.9),(940,794.1),(942.5,776.9)]), ('skin',[(485.6,749.4),(496.9,767.5),(510,787.8),(514.4,797.2),(511.2,811.9),(505.6,808.1),(491.9,778.4),(483.8,756.6)]), ('line',[(918.8,847.2),(927.5,829.4),(935,811.9),(940,794.1),(942.5,776.9)]), ('line',[(522.5,847.2),(509.7,823.8),(500.3,800.3),(491.6,778.4),(483.8,756.6)]), ('wisp',[(941.9,757.5),(939.4,765.9),(935.6,775.3),(925.9,795.6),(907.8,823.1)],[(951.2,757.5),(947.2,765.9),(942.2,774.4),(930.6,794.1),(907.8,823.1)]), ('wisp',[(493.8,733.1),(498.1,748.8),(504.4,767.5),(515,789.4),(529.7,810.6)],[(476.9,733.1),(485.6,749.4),(496.9,767.5),(510,787.8),(529.7,810.6)])],
     650: [('bare',[(988.8,771.9),(993.1,771.9),(993.8,828.1),(971.9,828.1),(981.2,803.1)]), ('line',[(945.9,866.2),(959.1,840.6),(972.5,814.1),(983.1,789.1),(991.2,768.1)]), ('wisp',[(990,765.6),(984.4,776.6),(977.5,783.8),(969.1,790.6)],[(992.5,771.9),(986.9,780.6),(979.4,786.9),(969.1,790.6)])],
     651: [(DARK,[(569,842),(584,855),(584.6,885),(582,943),(578,951)]), ('bare',[(1002.5,765),(1006.2,768.1),(1006.2,821.9),(987.5,821.9)]), ('line',[(966.9,856.2),(981.6,829.1),(992.5,802.5),(1000.6,775.9),(1005.9,755)])]}
+# The strand on its own beside a front lock, from her inner line to her outer one: from which row on it is filled, how far what was there before is cleared towards the lock, down to which row it shines and how wide.
+STRAND = {(70,0): ([(354.5,470),(350.5,487),(346.5,503),(343.8,522),(342.4,542),(342,562),(344.5,582),(356,615)],[(334.6,475),(333,495),(332.8,520),(334,542),(337,564),(342.5,585),(356,615)],479,7,503,7.5,4),
+    (71,0): ([(343.5,480),(339.3,498),(336.4,518),(334.3,540),(333.3,562),(335,585),(347.7,622)],[(324.5,478),(322.6,500),(322.3,520),(323,542),(325.5,564),(330.5,586),(347.7,622)],493,7,510,5.5,3),
+    (421,0): ([(368.5,420),(360.5,440),(353,460),(349,480),(347.3,500),(347.3,516),(348.8,532)],[(347,420),(344.3,438),(343,460),(343,485),(344.8,508),(348.8,532)],455,3),
+    (422,0): ([(368,420),(359.5,440),(352,460),(346.5,480),(344,500),(343.8,518),(345.6,537)],[(347,420),(343.5,440),(340.6,460),(339.4,482),(340.4,505),(345.6,537)],450,3),
+    (423,0): ([(372,420),(363.5,440),(356.5,460),(351,480),(348.8,500),(348.5,522),(351,550)],[(349,420),(345.5,440),(343,460),(342,482),(343,505),(346,528),(351,550)],445,3),
+    (424,0): ([(370.5,430),(362.5,450),(356.5,475),(353.5,500),(353.5,530),(358.8,568)],[(353.5,430),(347.8,455),(345.5,480),(346.5,510),(351,540),(358.8,568)],440,6,450,4.5,3),
+    (425,0): ([(377.5,425),(371.5,442),(364.5,462),(359.5,482),(356.5,505),(355.5,535),(361,572)],[(357,420),(353,440),(349.7,460),(348.3,482),(348.8,508),(352.5,540),(361,572)],435,6,461,6.3,4),
+    (426,0): ([(385,415),(376.5,440),(368.5,462),(363,484),(359.8,508),(358.5,540),(363.5,573)],[(360,420),(355.5,440),(352.2,460),(350.8,484),(351.6,512),(355.5,542),(363.5,573)],436,3,465,6.5,4),
+    (427,0): ([(385,430),(376,456),(369.3,480),(365.3,505),(363.3,538),(367.5,574)],[(360,430),(355.8,458),(354.4,485),(355.2,512),(359,542),(367.5,574)],450,3,464,5,3),
+    (430,1): ([(1051,436),(1057,462),(1061.5,485),(1063.5,510),(1063,538),(1061.5,562)],[(1068,425),(1071.5,450),(1073,478),(1072,505),(1068.5,535),(1061.5,562)],452,2),
+    (431,1): ([(1054,425),(1061,447),(1068,468),(1072.5,490),(1075,515),(1075.3,538),(1073,559)],[(1075,420),(1080,450),(1081.2,480),(1081.3,505),(1079,532),(1073,559)],440,3),
+    (432,1): ([(1063,420),(1070,440),(1077,462),(1082.5,485),(1085.5,508),(1086.5,530),(1085,548)],[(1082,420),(1088.5,445),(1091.5,475),(1092,500),(1090,525),(1085,548)],436,3),
+    (433,1): ([(1060.5,418),(1069,438),(1076.5,460),(1081.5,482),(1084,503),(1085,520),(1084,538)],[(1079,420),(1084.5,440),(1088.5,462),(1089.7,485),(1088.5,510),(1084,538)],446,3),
+    (434,1): ([(1062.5,420),(1070.8,440),(1077,460),(1080.7,480),(1081.6,502),(1081,520),(1080,536)],[(1078.8,420),(1082.7,440),(1085.2,460),(1085.8,482),(1084.8,503),(1080,536)],446,5),
+    (435,1): ([(1062.5,420),(1069.2,440),(1074.6,460),(1077.8,480),(1078.6,500),(1078,516),(1076.8,532)],[(1077.8,420),(1080.8,440),(1082.8,460),(1082.6,480),(1081,502),(1076.8,532)],450,5),
+    (619,1): ([(1084,655),(1085.5,690),(1083.5,735),(1079,770),(1073,800),(1064,828)],[(1090,626),(1095,652),(1099,690),(1098.5,730),(1092.5,768),(1081,802),(1064,828)],643,None,715,5,3),
+    (620,0): ([(421,705),(419.5,735),(420.5,760),(423.5,787),(429,814)],[(403.4,700),(405.8,740),(410,765),(418,791),(429,814)],745,0),
+    (621,0): ([(381.5,700),(378.8,725),(378,750),(379.8,780),(387,815)],[(362.6,700),(364.5,730),(368.5,757),(375.5,785),(387,815)],702,5),
+    (622,0): ([(342.5,700),(339.5,725),(338.8,750),(339.6,780),(345,818)],[(322.4,700),(324,725),(328,752),(334.5,780),(345,818)],735,4),
+    (648,0): ([(398.5,640),(398.5,665),(400.5,688),(403.5,708),(408,727)],[(383.3,640),(385.5,662),(390,685),(397,706),(408,727)],680,0),
+    (648,1): ([(1037,600),(1042.5,622),(1045,650),(1044.5,675),(1039.5,700),(1033,720),(1030,745)],[(1042,608),(1049,625),(1055,652),(1054.5,680),(1048.5,705),(1040,726),(1030,745)],616,None)}
+# Where dark hair fills the gap between her neck and a lock: down to which row it goes on behind the lock together with her neck, so that no gap opens when the two move apart.
+BACK = {(456,0): 949, (457,0): 951, (651,0): 953, (650,0): 950, (645,1): 940, (646,1): 940, (466,1): 938, (467,1): 938, (622,1): 946, (623,1): 956}
+def backed(d, c, r, low):
+    v = max((np.asarray(v,float)/UNIT+(0,d['top']) for k,p in c['neck'] if settle.name(k)==LINE for v in head_.curves(p) if (np.mean(np.asarray(v,float)[:,0])/UNIT>720)==r),key=lambda v: np.ptp(v[:,1])); h = len(v)//2; a,b = v[:h],v[h:][::-1]
+    y = np.arange(min(max(a[0,1],b[0,1])+2,low-44),low,4.); x = (np.interp(y,a[:,1],a[:,0])+np.interp(y,b[:,1],b[:,0]))/2; return [['#222838',text(np.r_[np.c_[x,y],np.c_[x+(34 if r else -34),y][::-1]]-(8*(2*r-1),d['top']))]]
+def stroke(p, *half):          # a line as wide as told at its start, in the middle and at its end
+    u = np.linspace(0,1,len(p)); w = np.interp(u,(0,.3,.7,1),(half[0],half[1],half[1],half[2])); return unary_union([Polygon(np.r_[Point(p[i]).buffer(w[i]).exterior.coords,Point(p[i+1]).buffer(w[i+1]).exterior.coords]).convex_hull for i in range(len(p)-1)])
 def by_hand(n, d, c):
+    for r in (0,1):
+        if (n,r) in BACK: c['neck'] = backed(d,c,r,BACK[n,r])+c['neck']
     top,out,add,off = d['top'],[],[],[]
     def curve(p): p = np.array(p,float); s = np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))]; u = np.linspace(0,s[-1],40); return np.c_[PchipInterpolator(s,p[:,0])(u),PchipInterpolator(s,p[:,1])(u)]
     def put(color, g): out.append([color,''.join(text(np.array(q.exterior.coords)-(0,top)) for q in getattr(g,'geoms',[g]) if q.area>1)]); add.append(g)
@@ -659,6 +692,13 @@ def by_hand(n, d, c):
         if what in ('line','pen','hem'): put(LINE,LineString(curve(p[0])).buffer({'line':3.1,'pen':2.5,'hem':3.9}[what]))
         if what=='wisp':
             a,b = map(curve,p); up = lambda q: q[:1]+(q[:1]-q[3:4])*(12/np.hypot(*(q[0]-q[3]))); g = Polygon(np.r_[a,b[::-1]]).buffer(0); put(LINE,g); put('#3b4051',Polygon(np.r_[up(a),a,b[::-1],up(b)]).buffer(0).buffer(-2.7).intersection(Polygon([(0,a[0,1]-2),(1440,b[0,1]-2),(1440,2000),(0,2000)])))
+    for r in (0,1):
+        if (n,r) not in STRAND: continue
+        a,b,y,room,*lit = STRAND[n,r]; a,b = curve(a),curve(b); side = 2*r-1; k = [np.interp(y+7,a[:,1],a[:,0]),np.interp(y-7,b[:,1],b[:,0])]; low = Polygon([(k[0]-side*40,y+7),(k[0],y+7),(k[1],y-7),(k[1]+side*40,y-7),(k[1]+side*40,SIZE),(k[0]-side*40,SIZE)])
+        put('#3b4051',Polygon(np.r_[a,b[::-1]]).buffer(0).intersection(low))
+        if lit: k = np.array([(np.interp(v,b[:,1],b[:,0]),v) for v in np.linspace(y-9,lit[0],24)]); w = np.interp(np.linspace(0,1,24),(0,.85,1),(*lit[1:],.4)); put('#6b7188',Polygon(np.r_[k-(2*side,0),(k-np.c_[side*(2.6+w),0*w])[::-1]]).buffer(0))
+        put(LINE,stroke(a,.4,2.3,1.1)); put(LINE,stroke(b,1,2.6,1.1))
+        if room is not None: off.append(Polygon(np.r_[a-(side*room,0),b[-1:]+(0,14),(b+(side*18,0))[::-1]]).buffer(0).intersection(low))
     if not out and not off: return
     own = lambda g: scale(translate(g,0,-top),UNIT,UNIT,origin=(0,0)); plus,minus = own(unary_union(add)),own(unary_union(off))
     c['head'] = jaw.turn(c['head'],lambda g: g.difference(minus).union(plus)); c['patch'] = c['patch']+out
@@ -709,7 +749,8 @@ def trimmed(e, step): g = area(e[1],step); return [e[0],ways(g.difference(AWAY),
 
 # The page draws a lock from its own curves, right below the head it grows out of. So that its lines go on from the lines of the head, it is told where those end: how far the outer line, the line
 # between two locks and the inner line lie beside its own, how far its shadow does, and how thick the three lines are there. Within a few rows it takes over from there.
-WIDE,ROWS,SEAM = 7.4,np.arange(-25,-10),-9
+BROAD,ROWS,SEAM = 7.4,np.arange(-25,-10),-9
+GUIDE = (44,67)
 INKS = {'#121319':1,'#15161b':1,'#1b1b1c':1,'#281210':1,'#301d16':1,'#222838':2,'#2c3140':2,'#3b4051':3,'#3c4050':3,'#3b404a':3,'#5c647a':3,'#6b7188':3}
 def crown(job):
     i,v,lit,front,d = job; n,r = SIDES[i]; Z = 4; low = 0 if front else 9; rows,seam = ROWS+low,SEAM+low; y0 = TOP[i]; E = [v[s*L+e*K:s*L+e*K+K] for s in range(3) for e in (0,1)]; P = d['shapes']+d['patch']; B = lambda c,h: float((basis([seam/h])@c)[0])
@@ -729,7 +770,7 @@ def crown(job):
     edged = lambda x: np.median([row[int(np.clip((x+1-x0)*Z,0,len(row)-1))] for row in m[-6:]])==0
     T = [(*end(t),hair(np.median([q[1] for q in t[:6]])-1),hair(np.median([q[2] for q in t[:6]])+1)) for t in T]; first = min(ii,mi); pick = lambda f,least,q: min((t for t in q if abs(f(t))<least),key=lambda t: abs(f(t)),default=None)
     o = pick(lambda t: t[0]+4.8-oo,14,[t for t in T if t[2]]); beside = [t for t in T if t is not o]; a = pick(lambda t: t[0]-first,12,[t for t in beside if t[3]]) or pick(lambda t: t[0]-first,6,beside); c = pick(lambda t: (t[0]+t[1])/2-(oi+mo)/2,18,[t for t in T if t[2] and t[3] and t is not o and t is not a])
-    ow = (6.4 if not front else 5.8 if edged(o[1]) else np.clip(o[1]-o[0],2.5,5.6)) if o else WIDE; out = [o[0]+ow-oo if o else 0,(c[0]+c[1])/2-(oi+mo)/2 if c else 0,a[0]-first if a else 0]; wide = [ow,np.clip(c[1]-c[0],1.5,9)+1 if c else 0,np.clip(a[1]-a[0],2.5,14) if a else WIDE]
+    ow = (6.4 if not front else 5.8 if edged(o[1]) else np.clip(o[1]-o[0],2.5,5.6)) if o else BROAD; out = [o[0]+ow-oo if o else 0,(c[0]+c[1])/2-(oi+mo)/2 if c else 0,a[0]-first if a else 0]; wide = [ow,np.clip(c[1]-c[0],1.5,9)+1 if c else 0,np.clip(a[1]-a[0],2.5,14) if a else BROAD]
     s = []; at = first+out[2]+wide[2]; edge = mi-2+(mo-mi)*float((basis([seam/hm])@lit)[0])
     for row in m[-4:]: q = [b for g,b in runs(row,2) if b>at and g<oo and b-g>5]; s.append(min(q,key=lambda b: abs(b-edge)) if q else at-2)
     return num_(np.r_[out[0],out[1],out[2],np.median(s)-edge,wide])
@@ -748,14 +789,31 @@ num_ = lambda v: [int(q) if q==int(q) else q for q in (round(float(q),1) for q i
 
 # Between two drawings the head is bent by a mesh, a lock is drawn from curves half way between theirs. Where a lock begins, the mesh is led so that the lines above it arrive where the lines of the
 # lock do; around that place this fades out.
+# The outer edge of her hair beside her face: row by row, how far out it lies on a side of the picture; a loose lock belongs to it.
+RIM = np.arange(400,900,4)
+MEET = {(618,619),(619,620),(647,648),(648,649),(462,648),(648,620),(456,457),(466,467),(427,428),(460,461)}          # where a loose lock would jump aside halfway
+def edge(d):
+    m = np.zeros((SIZE,SIZE),np.uint8); cv2.fillPoly(m,[np.rint(np.asarray(v)/UNIT+(0,d['top'])).astype(np.int32) for v in head_.curves(d['cut']['head'])],1); m = m[RIM]>0; some = m.any(1)
+    return [np.where(some&(RIM<d['locks'][r][0]-12),x,np.nan) for r,x in ((0,m.argmax(1)),(1,SIZE-1-m[:,::-1].argmax(1)))]
+def met(f, A, B):
+    N = settle.N; H = SIZE/N; x,y = np.meshgrid(np.arange(N+1)*H,np.arange(N+1)*H); add = np.zeros_like(f[...,0]); most = 0
+    for r in (0,1):
+        ok = np.isfinite(A[r]); px,py = np.float32(A[r][ok]),np.float32(RIM[ok])
+        if len(px)<12: continue
+        mx,my = [cv2.remap(np.float32(f[...,k]),px[:,None]/np.float32(H),py[:,None]/np.float32(H),cv2.INTER_LINEAR)[:,0] for k in (0,1)]; ok = np.isfinite(B[r]); to = np.interp(py+my,RIM[ok],B[r][ok],np.nan,np.nan) if ok.sum()>12 else np.full(len(px),np.nan)
+        d = to-px-mx; d = np.where(np.abs(d)<34,d,0); d = np.where(np.isfinite(d),d,0); d = ndimage.gaussian_filter1d(ndimage.median_filter(d,9),2.5); d = np.sign(d)*np.maximum(np.abs(d)-1.5,0)
+        if np.abs(d).max()<4: continue
+        most = max(most,np.abs(d).max()); row = lambda v,out: np.interp(y[:,0],py,v,out,out)[:,None]; at = np.interp(y[:,0],py,px)[:,None]; far = (x-at)*(1 if r else -1); add += row(d,0)*np.where(far>0,1,np.exp(-(far/24)**2/2))
+    return add,most
 def led(data, tuck):
     N = settle.N; H = SIZE/N; x,y = np.meshgrid(np.arange(N+1)*H,np.arange(N+1)*H); ends = {}; mark = sorted({o for e in settle.DATA['edges'] for o in (*e[4:6],*e[6:])})+[len(data)]; parts = {o:data[o:mark[k+1]] for k,o in enumerate(mark[:-1])}
+    EDGE = {n: edge(settle.DATA['drawings'][str(n)]) for n in AIM}
     for i,(n,r) in enumerate(SIDES):
         d = settle.DATA['drawings'][str(n)]; v = d['locks'][r]; c = v[-7:]; e = [v[5+K*k] for k in range(6)]; s = [(v[6+K*k]-v[5+K*k])/(v[h]*KNOTS[1]) for k,h in ((0,1),(1,1),(3,2))]
         ends[n,r] = v[0]-(9 if d['over'][r] else 0),[(e[0]+c[0]-c[4]/2,s[0]),((e[1]+e[2])/2+c[1],s[1]) if c[5] else None,(min(e[3],e[4])+c[2]+min(c[6],7)/2,s[2]) if d['over'][r] or (n,r) in tuck else None]
     for e in settle.DATA['edges']:
         for a,b,o in ((e[0],e[1],e[4]),(e[1],e[0],e[5])):
-            f = settle.shifts(o).astype(float); add = np.zeros_like(f[...,0])
+            f = settle.shifts(o).astype(float); add,most = met(f,EDGE[a],EDGE[b]) if tuple(e[:2]) in MEET else (0,0); f[...,0] += add; parts[o] = coded(settle.pin(f)) if most else parts[o]; add = np.zeros_like(f[...,0])
             look = lambda px,py: [float(cv2.remap(f[...,k].astype(np.float32),np.float32([[px/H]]),np.float32([[py/H]]),cv2.INTER_LINEAR)[0,0]) for k in (0,1)]
             for r in (0,1):
                 (ya,A),(yb,B) = ends[a,r],ends[b,r]; P = []
@@ -769,6 +827,35 @@ def led(data, tuck):
     for o in mark[:-1]: at[o] = len(out); out += parts[o]
     for e in settle.DATA['edges']: e[4:] = [at[o] for o in e[4:]]
     return bytes(out)
+def guided(data):
+    """Her neck hardly moves while her face goes a long way, above all when she looks down: halfway between two drawings the sides of the two necks are led to one place.
+    For both drawings of a way and both sides, how far that is from the way of the face, on the rows of the grid from GUIDE on."""
+    N = settle.N; H = SIZE/N; rows_ = np.arange(*GUIDE)*H; Y = np.arange(rows_[0],1080,4.); soft = lambda k: (lambda k: k*k*(3-2*k))(np.clip(k,0,1)); SIDE_ = {}
+    for n in AIM:
+        d = settle.DATA['drawings'][str(n)]
+        for c,p in d['neck']:
+            for v in head_.curves(p) if settle.name(c)==LINE else ():
+                v = np.asarray(v,float)/UNIT+(0,d['top'])
+                if np.ptp(v[:,1])<120: continue
+                h = len(v)//2; a,b = v[:h],v[h:][::-1]; ok = (Y>=max(a[0,1],b[0,1]))&(Y<=min(a[-1,1],b[-1,1])); x = np.where(ok,(np.interp(Y,a[:,1],a[:,0])+np.interp(Y,b[:,1],b[:,0]))/2,np.nan); k = (n,int(np.nanmean(x)>720))
+                if k not in SIDE_ or ok.sum()>np.isfinite(SIDE_[k]).sum(): SIDE_[k] = x
+    out = []
+    for e in settle.DATA['edges']:
+        a,b = e[:2]; sway = drifted(*(np.add(AIM[a],AIM[b])/2)); at = {}
+        for n,o in ((a,e[4]),(b,e[5])):
+            GRID,settle.GRID = settle.GRID,data; f = settle.shifts(o); settle.GRID = GRID; s = settle.DATA['drawings'][str(n)]['seat']
+            for r in (0,1):
+                x = SIDE_[n,r]; ok = np.isfinite(x); x,y = x[ok],Y[ok]; m = soft((x-650)/140); low = soft((y-(s[0]+(s[1]-s[0])*m))/((s[2]+(s[3]-s[2])*m)-(s[0]+(s[1]-s[0])*m)))
+                go = [cv2.remap(f[...,k],np.float32(x/H)[:,None],np.float32(y/H)[:,None],cv2.INTER_LINEAR)[:,0]/2*(1-low) for k in (0,1)]
+                at[n,r] = y,m,x+go[0]+(sway-drifted(*AIM[n]))*(1-((x-720)/660)**2)*low,y+go[1]
+        off = {}
+        for r in (0,1):
+            (_,_,xa,ya),(_,_,xb,yb) = at[a,r],at[b,r]; z = np.arange(max(ya[0],yb[0]),min(ya[-1],yb[-1]),2.); half = (np.interp(z,yb,xb)-np.interp(z,ya,xa))/2
+            for n,q in ((a,1),(b,-1)): y,m,_,yy = at[n,r]; off[n,r] = np.interp(rows_,y,q*2*np.interp(yy,z,half)),np.interp(rows_,y,m)
+        both = lambda u,mu,v,mv: [int(t) for t in np.rint(np.r_[(u*mv-v*mu)/(mv-mu),(v*(1-mu)-u*(1-mv))/(mv-mu)]*10)]          # what one side gets shows a little on the other as well
+        out.append([both(*off[n,0],*off[n,1]) for n in (a,b)])
+    return dict(row=GUIDE[0],ways=out)
+
 def coded(f):
     out = bytearray()
     for v in np.diff(np.rint(f*4).astype(int),axis=1,prepend=0).ravel():
@@ -777,11 +864,29 @@ def coded(f):
         out.append(v)
     return out
 
+def relit(shapes):          # a broad highlight that was read as plain hair because it is dim in the film
+    loop = lambda q: abs(np.dot(q[:,0],np.roll(q[:,1],1))-np.dot(q[:,1],np.roll(q[:,0],1)))/2/UNIT**2
+    for e in shapes:
+        if settle.name(e[0])==settle.LIGHT and sum(loop(np.asarray(v,float)) for v in head_.curves(e[1]))>1000: e[0] = '#6b7188'
+# A highlight along the edge of her hair that one drawing has and the next one lacks gets thinner step by step: from which drawing it goes on to which.
+FADES = [(622,621),(621,620),(618,619),(619,620),(620,621),(650,649),(649,648),(462,648),(648,649),(649,650),(648,620),(460,459),(459,458),(463,70)]
+def faded(a, b):
+    e,o = next((e,o) for e in settle.DATA['edges'] for x,y,o in ((e[0],e[1],e[4]),(e[1],e[0],e[5])) if (x,y)==(a,b)); f = settle.shifts(o); H = SIZE/settle.N; P,Q = D[str(a)],D[str(b)]; UP,DOWN = (0,P['top']),(0,Q['top'])
+    lit = lambda d,step: unary_union([area(e[1],step) for e in d['shapes'] if settle.name(e[0]) in ('#6b7188','#5c647a')]); inks = [settle.name(e[0]) for e in Q['shapes']]
+    if '#6b7188' not in inks: return
+    at = len(inks)-inks[::-1].index('#6b7188'); hair = unary_union([area(e[1],DOWN) for e,c in zip(Q['shapes'][:at],inks) if c in jaw.LOCKS and c!='#222838'])
+    move = lambda c: c+np.stack([cv2.remap(f[...,k],np.float32(c[:,:1]/H),np.float32(c[:,1:]/H),cv2.INTER_LINEAR)[:,0] for k in (0,1)],1)
+    there = [Polygon(move(np.array(LineString(g.exterior.coords).segmentize(8).coords))).buffer(0) for g in getattr(lit(P,UP),'geoms',[lit(P,UP)])]; own = lit(Q,DOWN); head = area(Q['cut']['head'],DOWN); rim = head.difference(head.buffer(-19)).intersection(Polygon([(0,0),(SIZE,0),(SIZE,430),(0,430)]))
+    left = [g.buffer(-1.3).buffer(-.7).buffer(.7) for t in there for q in [t.intersection(rim).difference(own.buffer(7))] for g in getattr(q,'geoms',[q]) if g.area>380]
+    g = unary_union(left).intersection(hair.buffer(-.4)).simplify(.15) if left else Polygon(); g = [q for q in getattr(g,'geoms',[g]) if q.area>100]
+    Q['shapes'][at:at] = [['#6b7188',''.join(ways(q,DOWN) for q in g)]] if g else []
 def pack(src, out):
     z = np.load(f'{settle.WORK}/strands.npz'); V,F = z['V'],z['F']; C = json.load(open(f'{settle.WORK}/cuts.json')); num = lambda v,k: [int(q) if q==int(q) else q for q in (round(float(q),k) for q in v)]
     box = lambda top,*p: [round(float(v),1) for v in (lambda q: (q[:,0].min(),q[:,1].min()+top,q[:,0].max(),q[:,1].max()+top))(np.vstack([v for q in p for v in head_.curves(q)] or [np.zeros((2,2))])/UNIT)]
     with ProcessPoolExecutor(min(4,os.cpu_count())) as p: thin = dict(zip(D,p.map(slim,[(k,D[k],C[k]) for k in D],chunksize=4)))
     for k in D: D[k]['shapes'],D[k]['patch'] = thin[k][0],thin[k][1]['patch']; D[k]['cut']['head'] = thin[k][1]['head']
+    for d in D.values(): relit(d['shapes'])
+    for k,m in FADES: faded(k,m)
     tuck = switched(C)
     for i,(n,r) in enumerate(SIDES):
         if (n,r) in tuck: V[i] = tucked(i,D[str(n)],V,TOP)
@@ -798,7 +903,7 @@ def pack(src, out):
         else: d['cut'].pop('gone',None)
         d['cut'].pop('tail',None)
         for r in (0,1): i = SIDES.index((int(n),r)); v = V[i]; d['locks'].append(num([TOP[i],v[2*K],v[L+2*K],v[2*L+2*K]],1)+num([np.clip((4-AT[i,0])/20,0,1)],2)+num(np.r_[v[:2*K],v[L:L+2*K],v[2*L:2*L+2*K]],1)+num(F[i],2)+top[i])
-    raw = gzip.decompress(base64.b64decode(open(src).read().split('"')[1])); data = led(raw[raw.index(b'\n')+1:],tuck); z = gzip.compress(json.dumps(settle.DATA,separators=(',',':')).encode()+b'\n'+data,9); open(out,'w').write('window.HEAD="'+base64.b64encode(z).decode()+'";\n'); print(len(z))
+    raw = gzip.decompress(base64.b64decode(open(src).read().split('"')[1])); data = led(raw[raw.index(b'\n')+1:],tuck); settle.DATA['neck'] = guided(data); z = gzip.compress(json.dumps(settle.DATA,separators=(',',':')).encode()+b'\n'+data,9); open(out,'w').write('window.HEAD="'+base64.b64encode(z).decode()+'";\n'); print(len(z))
 
 if __name__=='__main__':
     src,gaze,out,work = sys.argv[1:5]; os.makedirs(work,exist_ok=True); begin(src,gaze,work)
