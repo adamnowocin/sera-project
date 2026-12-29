@@ -372,7 +372,7 @@ def nape(n, r, head, neck, lock, skin):
     hair,line = strip(-130,0).difference(head.buffer(-2)).union(strip(-45,0,(s>-42)&(s>s[0]+LEAD+1))).difference(face),strip(-7,0,s>s[0]+LEAD)
     return [[DARK,hair.difference(body)],[LINE,line.difference(body)]],strip(0,26),[[DARK,hair],[LINE,line]]
 
-JOIN = {(419,1): (815,8.5), (420,1): (807,8), (421,1): (795,9), (424,1): (882,8), (431,0): (880,-7), (432,0): (889,-9), (433,0): (813,-5), (435,0): (808,-4), (436,0): (810,-7), (437,0): (852,-8.5)}          # where the line of the neck comes out from under her head, and how far it moves there to go on in one line with the edge above it
+JOIN = {(419,1): (815,8.5), (420,1): (807,8), (421,1): (795,9), (422,1): (882,12), (423,1): (880,10), (424,1): (882,8), (425,1): (874,7), (430,0): (874,-4), (431,0): (880,-7), (432,0): (889,-9), (433,0): (813,-5), (435,0): (808,-4), (436,0): (810,-7), (437,0): (852,-8.5)}          # where the line of the neck comes out from under her head, and how far it moves there to go on in one line with the edge above it
 
 def clear(n):
     """What one head is without its locks: colours to lay over them, and what of the drawing is head and neck then. over: on which side they fall before her face."""
@@ -403,7 +403,7 @@ def clear(n):
             u = np.array([(face[v].argmax() if q<0 else SIZE-1-face[v,::-1].argmax()) if face[v].any() else -99 for v in y],float); calm = (np.abs(np.r_[u[12:],[-99]*12]-u)<6)&(np.abs(u-e)<30); turn.append(int(y[0])+next((j for j in range(ear+110-int(y[0]) if ear+110>y[0] else 0,len(y)-30) if calm[j:j+18].all()),len(y))); edges.append(u+(q>0))
         h |= k&full&~gone&((line<low)|(grow(opened(k&full&~inside,3),4)&((line<np.where(np.arange(SIZE)<SIZE//2,*turn))|np.logical_or.reduce([q*(np.arange(SIZE)-u[v-700])>np.where(line<v+8,WIDE-4,WIDE+3) for u,v,q in zip(edges,turn,(-1,1)) if v-700<len(y)]))))
     l,s = bits(dark&(h|k)&~gone&~grow(opened(dark,5),2)&~grow(face,12)&grow(inside,12)&(line>ear+20)&~above); gone |= np.isin(l,[j for j in range(1,len(s)) if s[j,4]<130]); l,s = bits(dark&h&~gone); gone |= (l>0)&~np.isin(l,np.unique(l[~near]))
-    lock = opened(dark&(h|k)&~gone,8); zone = grow(lock,12)&grow(rest&(k|loose),14)&~grow(face,10)&~grow(ears,3)&(line>ear+20)&~above; hair = cv2.GaussianBlur((dark&(h|k)).astype(np.float32),(0,0),4)>.5; h |= zone&hair&k; h &= ~(zone&~hair); nape = zone&hair&(cv2.distanceTransform(hair.astype(np.uint8),2,5)<8)
+    lock = opened(dark&(h|k)&~gone,8); zone = grow(lock,12)&grow(rest&(k|loose),14)&~grow(face,10)&~grow(ears,3)&(line>ear+20)&~above; hair = cv2.GaussianBlur((dark&(h|k)).astype(np.float32),(0,0),4)>.5; h |= zone&hair&k; h &= ~(zone&~hair); brink = zone&hair&(cv2.distanceTransform(hair.astype(np.uint8),2,5)<8)
     l,s = bits((t==1)&k&~gone); q = np.unique(l[grow(h&(t==1)&(line>ear),2)&(l>0)]); q = [j for j in q if s[j,2]<90 and s[j,4]<900 and not any((np.abs(np.nonzero(l==j)[1]-e[(np.nonzero(l==j)[0]-700).clip(0,411)])<16).mean()>.3 for e in x)]; h |= np.isin(l,q)&(l>0)
     if up:
         for r,e,q in zip((0,1),x,(-1,1)):
@@ -419,7 +419,7 @@ def clear(n):
         if s[j,1]>ear+60 and s[j,4]<900 and not (held&(l==j)).any(): gone |= l==j
     gone &= h|k; h &= ~gone; lay = np.where(h,1,0); lay,new = nearest(~gone,lay,col); void |= crumb|(bare&np.isin(nearest(~gone,t)[0],(0,1,2))); head = h|(gone&(lay==1)&~void)
     l,s = bits(~head); hole = np.isin(l,[j for j in range(1,len(s)) if s[j,4]<500]); want = np.where(gone,new,col); want[hole] = nearest(head,want)[0][hole]; head |= hole; gone |= hole
-    want[nape&head] = code[LINE]; want[inks] = code[LINE]; head |= inks; gone |= inks
+    want[brink&head] = code[LINE]; want[inks] = code[LINE]; head |= inks; gone |= inks
     if d.get('tail'): want[grow(away,7)&head&dark&~near] = code[LINE]
     inky = [j for c,j in code.items() if c in (LINE,DARK) or sum(int(c[k:k+2],16) for k in (1,3,5))<300]; ink = head&np.isin(want,inky); spot = (near|zone)&(line>np.where(np.arange(SIZE)<SIZE//2,*(TOP[i]-6 for i in sides)))&~grow(ears&(line<ear+20),6); l,s = bits(ink&spot&~opened(ink|above,2)); even = ironed(ink&(opened(ink|above,2)|~spot|np.isin(l,np.unique(l[grow(ink&~spot,1)&(l>0)]))),spot)
     more,less = even&~ink&grow(spot,8),ink&~even&grow(spot,8); base,lay = nearest(~less&~more&~gone&~(head&np.isin(want,inky)),want,head.astype(int)); want[more] = code[LINE]; want[less] = base[less]; head = (head|more)&~(less&(lay==0)); gone |= more|less
@@ -592,18 +592,30 @@ def chin(d, c):
 
 # Where a short lock of the fringe meets the long one beside her cheek some pictures were torn: there the short lock, the skin behind it and the line of her cheek are drawn by hand.
 # bare: nothing of the head is left; skin: skin in the shade; line: her cheek; wisp: a lock between its outer and its inner edge, from the root down to the tip; a colour: a crumb or a hole gone over with it; pen: a finer line.
-HAND = {72: [('bare',[(789,872),(800,864),(835,838),(860,815),(880,803),(895,803),(895,965),(780,965)]), ('#ffe1c7',[(602,698),(615,698),(615,708),(602,708)]), ('skin',[(886.2,672.8),(878.1,693.1),(863.8,716.6),(860,725),(866.9,733.8),(876.2,733.8),(877.8,702.5)]), ('wisp',[(874.4,677.5),(870.6,687.5),(866.6,698.1),(857.5,715),(840.6,742.5)],[(884.4,677.5),(881.2,686.9),(877.2,695.6),(863.8,716.6),(840.6,742.5)])],
+LIGHT = '#ffe1c7'
+HAND = {72: [(LINE,[(880.5,680),(885,669),(892.4,669),(892.4,680)]), (LINE,[(872.8,794),(871.2,802),(869,808),(867.5,811.5),(866.9,816),(872,816),(874.5,800)]), ('bare',[(789,872),(800,864),(835,838),(860,815),(880,803),(895,803),(895,965),(780,965)]), ('#ffe1c7',[(602,698),(615,698),(615,708),(602,708)]), ('skin',[(881,684),(878.1,693.1),(863.8,716.6),(860,725),(866.9,733.8),(876.2,733.8),(877.8,702.5)]), ('wisp',[(874.4,677.5),(870.6,687.5),(866.6,698.1),(857.5,715),(840.6,742.5)],[(884.4,677.5),(881.2,686.9),(877.2,695.6),(863.8,716.6),(840.6,742.5)])],
     73: [('bare',[(783,876),(800,862),(830,838),(856,812),(875,803),(890,803),(890,970),(775,970)])],
+    422: [(DIM,[(881,767.5),(891.8,767.5),(893.9,759),(895.6,751.5),(894.5,747.5),(891,745),(881,762)])],
+    423: [(DIM,[(878,770),(887.1,770),(889.6,762),(891.2,756),(892.3,751.2),(886,757),(880,762.3),(878.5,764)])],
     421: [(DIM,[(872,783),(886.5,783),(884,798),(872,798)])],
     420: [(LINE,[(867,829),(864,846),(858,874),(853,882),(855,866),(861,842)]), ('#ffe1c7',[(965,650),(984,650),(987,687),(960,687)])],
-    425: [('#3b4051',[(1034,612),(1060,606),(1052,626),(1042,645),(1038,643),(1034,623)]), ('pen',[(1062.5,596),(1058,611),(1051,628),(1042,646),(1037.5,660)])],
+    425: [(DIM,[(872.3,792),(875.8,792),(876.2,790.5),(877.4,783.6),(876.5,782.3),(873,784)]), ('#3b4051',[(1034,612),(1060,606),(1052,626),(1042,645),(1038,643),(1034,623)]), ('pen',[(1062.5,596),(1058,611),(1051,628),(1042,646),(1037.5,660)])],
     428: [('#ffe1c7',[(932,646),(937.4,646),(937.4,652.4),(932,652.4)])],
     71: [('hem',[(921,783),(905,797),(890,813),(876,829),(868,838)])],
-    424: [('hem',[(923,802),(897,820),(872,837),(867,840)])],
-    431: [('hem',[(513,803),(537,815),(552,827),(566,839)])],
-    433: [(DIM,[(567.5,808),(580,808),(580,816),(570.5,816)]), ('hem',[(420,747),(433,759),(446,770),(456,778)])],
-    434: [('hem',[(428,761),(439,770),(455,785),(463,791)])],
-    435: [('#ffe1c7',[(449,654),(464,654),(466,704),(443,704),(443,680),(449,678)])],
+    424: [(DIM,[(880.4,763),(880.2,764.5),(885,767),(889.3,767),(890.9,759.8),(892.6,753),(887,757.5)]), (DIM,[(874.5,778),(877,778),(877,782),(874.5,782)]), ('hem',[(923,802),(897,820),(877,834)])],
+    430: [(DIM,[(563.2,802),(568,802),(567.5,799),(565,788),(562,779),(561.5,778.6),(560.2,780.5),(561.2,791)])],
+    432: [(DIM,[(523.4,617),(526,618),(529,628),(529,689),(518,689),(519,650),(521.5,630)]), (DIM,[(553,785),(562.5,785),(561.5,781),(558,775),(554,769),(549.8,757),(548.4,759.5),(549.5,768),(551.7,778.7)])],
+    431: [(DIM,[(556.4,793),(564,793),(563.5,788),(562,782),(560,775),(557.8,768.4),(555.5,767),(553.3,767.8),(554,778),(555.3,788)]), ('hem',[(513,803),(537,815),(552,827),(558,832)])],
+    433: [(DIM,[(566.6,806),(580,806),(580,817),(570.3,817)]), (DIM,[(546.3,749.2),(548.5,747.6),(553,752),(553,755),(547.7,755)]), ('hem',[(420,747),(433,759),(446,770),(456,778)])],
+    434: [(LINE,[(543,748),(548,748.5),(551,758),(553.8,767),(556.6,777),(559.6,786),(555,786),(546,768)]), (DARK,[(532,830),(539,830),(543,850),(534,850)]), ('hem',[(428,761),(439,770),(455,785),(463,791)])],
+    429: [(DARK,[(486.5,874),(491,874),(493.5,887),(488.5,887)])],
+    468: [(DARK,[(899,879),(903,879),(901,900),(897,900)])],
+    470: [('bare',[(869,876),(874,876),(873,887),(868.5,887)])],
+    646: [('#3b4051',[(908,749),(953,696),(957.8,696),(956.6,720),(955.6,735),(955.2,757.5),(908,757.5)]), (LINE,[(885.2,643),(888,643),(887.5,654),(887,670),(885.7,682),(882.9,700),(879.5,720),(877.6,720),(880.6,700),(883.4,682),(884.6,668)])],
+    436: [('bare',[(548,815),(555,815),(560,836),(550,836)])],
+    437: [('bare',[(556,812),(561,812),(565,830),(558,830)])],
+    438: [('bare',[(564,811),(570,811),(576,843),(567,843)])],
+    435: [(LINE,[(552,750),(554.9,751),(555.3,758),(556.2,770),(558.2,778),(561,787),(555,787)]), ('#ffe1c7',[(449,654),(464,654),(466,704),(443,704),(443,680),(449,678)])],
     456: [(DARK,[(565.5,824),(574,834),(579,880),(590,944),(576,949),(568,900)])],
     467: [(DARK,[(870,825),(868,860),(861,941),(849,939),(857,880),(864,830)])],
     461: [('bare',[(950.6,752.5),(956.9,752.5),(958.1,782.2),(944.1,782.2)]), ('skin',[(956.2,743.8),(949.4,758.8),(938.8,774.4),(936.2,780.6),(941.6,788.4),(947.5,771.2),(951.2,752.5)]), ('line',[(922.2,830),(931.6,808.8),(940.9,790),(947.5,771.2),(951.2,752.5)]), ('wisp',[(950,727.5),(946.9,743.1),(941.2,758.8),(933.1,772.8),(921.2,789.1)],[(961.9,727.5),(956.2,743.8),(949.4,758.8),(938.8,774.4),(921.2,789.1)])],
@@ -612,14 +624,24 @@ HAND = {72: [('bare',[(789,872),(800,864),(835,838),(860,815),(880,803),(895,803
     602: [(LINE,[(583,775),(590.5,775),(591,798),(586,800)])],
     603: [('#222838',[(1125,690),(1136,688),(1134,710),(1124,711)])],
     606: [('pen',[(1168,742),(1160,754),(1154.5,762),(1149.5,769.5),(1145.3,780)])],
+    411: [(LINE,[(835.4,650),(842.5,650),(841.6,665),(832.2,665)])],
+    412: [(LINE,[(840,646),(849,646),(847.6,660),(839.2,660)])],
     607: [('pen',[(1201,741),(1188,760),(1175.5,776.5),(1165,786),(1159,796)])],
+    608: [('#3b4051',[(735,803.5),(743.6,803.5),(743.6,819),(735,819)]), (LINE,[(738.2,799),(742.6,799),(742,819),(738.4,819)])],
+    609: [(DIM,[(650.5,792.3),(646,795.8),(641,800.8),(635,805.5),(630,811.5),(625.5,818.5),(622.3,826),(621,833),(632,833),(642,815),(653,800)])],
+    612: [(DIM,[(618,858),(620,845),(622,835),(627,825),(633,814),(638.5,805.5),(641,803.7),(641,818),(634,828),(626,845),(622,858)]), (LINE,[(617.8,858),(619.8,845),(622.5,835),(627,825),(633,814),(639.5,804.5),(634,800),(625,811),(617.5,823),(613.5,838),(610.5,857)])],
+    613: [(DIM,[(635,809.3),(629.7,815.3),(625.8,821.5),(622.8,828.5),(620.9,835),(632,835),(636,815)])],
+    626: [(LIGHT,[(809.6,856),(810.4,840),(811.3,826),(824,826),(824,829),(820.5,834),(817,841),(813.5,848),(810.5,856)]), (DIM,[(829.5,840),(829.5,832),(826,836),(822,842),(818,850),(814,857),(811,863),(811,866),(829.5,866)]), (LINE,[(850,821.4),(842,823.3),(834,824.3),(828,825.5),(823.5,828),(820.5,832.5),(817,839.5),(813.5,846.5),(809,854),(807,862),(811,864),(814.5,856.5),(818.5,849.5),(822.5,842),(826.5,836.5),(830.5,833.5),(838,831.5),(850,828.5)])],
+    627: [(LIGHT,[(811.8,844),(812.2,836),(813,822),(822,822),(821,825),(818,831),(815,837),(812,844)]), (DIM,[(829.6,829),(826,830),(823,833),(819,839),(815.5,845),(812.5,851),(829.6,851)]), (LINE,[(836,818.6),(828,820),(824,821.6),(820.5,826),(817.5,832),(814.5,837.5),(810.5,843),(808,850),(812.5,852),(815.5,845.5),(819.3,839),(823,833.5),(826.3,830),(830.5,828.3),(836,827)])],
+    628: [(LIGHT,[(814.8,835),(815.3,828),(816,818),(822.5,818.5),(819.5,823),(817,828),(814.8,835)]), (DIM,[(829.6,824),(826,826),(823,829),(820,833.5),(817.5,839),(829.6,839)]), (LINE,[(838,812.6),(831,813.2),(826,815.2),(822.3,818.8),(819,823.6),(816.3,829),(813.5,834),(812,840),(817.3,840),(820,833),(823,828.3),(826,825.4),(830.3,823.4),(838,821)])],
+    629: [(LIGHT,[(820.3,809),(825.5,809),(822.5,812.5),(820.4,816.5)]), (DIM,[(832.4,815),(830,815.6),(827,817.5),(824.6,820.5),(824,824),(832,824)]), (LINE,[(842,805.8),(834,806.2),(829,807.3),(825,809.6),(822.3,812.8),(819.5,817),(819,822),(824.3,821.5),(826.5,817.7),(830,815.2),(833.5,814.3),(842,813.5)])],
     615: [('#3b4051',[(629.4,806),(639,806),(639,836.5),(629.4,836.5)]), ('pen',[(628,793),(628,812),(628.3,836),(628.7,862)])],
     616: [('#222838',[(558,838),(582,838),(582,873),(558,873)])],
     620: [('wisp',[(515,833.1),(519.1,851.9),(523.8,869.1),(532.8,886.2),(545.3,903.4)],[(496.9,833.1),(506.2,849.4),(516.2,867.5),(528.8,886.2),(545.3,903.4)])],
     621: [('skin',[(931.9,842.5),(920,863.8),(904.1,888.8),(896.2,901.9),(898.8,916.2),(911.9,900.6),(923.1,882.5),(930.6,863.8)]), ('line',[(887.5,936.2),(897.8,917.5),(911.9,900.6),(923.1,882.5),(929.4,863.8)]), ('wisp',[(918.8,826.2),(915,843.4),(909.7,862.2),(899.4,885.6),(876.6,921.6)],[(938.4,826.2),(931.2,843.4),(920,863.8),(904.1,888.8),(876.6,921.6)])],
     622: [('bare',[(1002.5,760),(996,771),(985.5,787.5),(966.5,814.5),(985,816),(1012,790),(1012,760)]), ('pen',[(1001.5,755),(996.5,765),(982,787),(964.5,812.5)])],
     625: [('bare',[(382.6,868.1),(384.5,869.7),(390.4,888.4),(399.8,909.4),(415.1,931.9),(404.5,933.8),(384.5,915)]), ('line',[(437.6,956.2),(416.4,933.8),(399.8,909.4),(390.4,888.4),(383.6,866.6)])],
-    631: [('skin',[(748.2,756.9),(743.9,756.2),(738.2,772.5),(727,800.6),(720.8,816.2),(723.9,838.1),(739.5,838.1),(739.5,781.9),(748.9,778.8)]), ('wisp',[(724.5,753.8),(720.1,778.8),(712,808.4),(703.6,833.4),(693.2,855.3)],[(743.9,753.8),(738.2,772.5),(727,800.6),(713.9,828.8),(693.2,855.3)])],
+    631: [(LINE,[(743.4,753),(750.4,753),(750.2,779),(742.4,779)]), ('skin',[(744.4,757.2),(743.9,756.2),(738.2,772.5),(727,800.6),(720.8,816.2),(723.9,838.1),(740,838.1),(744,781.9),(743.2,779.5)]), ('wisp',[(724.5,753.8),(720.1,778.8),(712,808.4),(703.6,833.4),(693.2,855.3)],[(743.9,753.8),(738.2,772.5),(727,800.6),(713.9,828.8),(693.2,855.3)])],
     648: [('bare',[(941.9,783.1),(948.8,783.1),(951.9,833.8),(926.2,833.8),(931.2,822.2)]), ('bare',[(479.4,760),(483.8,760),(502.5,811.2),(486.9,820.6),(480,792.5)]), ('skin',[(950.9,758.1),(942.2,773.8),(930.6,794.1),(926.2,802.5),(930,811.9),(935,811.9),(940,794.1),(942.5,776.9)]), ('skin',[(485.6,749.4),(496.9,767.5),(510,787.8),(514.4,797.2),(511.2,811.9),(505.6,808.1),(491.9,778.4),(483.8,756.6)]), ('line',[(918.8,847.2),(927.5,829.4),(935,811.9),(940,794.1),(942.5,776.9)]), ('line',[(522.5,847.2),(509.7,823.8),(500.3,800.3),(491.6,778.4),(483.8,756.6)]), ('wisp',[(941.9,757.5),(939.4,765.9),(935.6,775.3),(925.9,795.6),(907.8,823.1)],[(951.2,757.5),(947.2,765.9),(942.2,774.4),(930.6,794.1),(907.8,823.1)]), ('wisp',[(493.8,733.1),(498.1,748.8),(504.4,767.5),(515,789.4),(529.7,810.6)],[(476.9,733.1),(485.6,749.4),(496.9,767.5),(510,787.8),(529.7,810.6)])],
     650: [('bare',[(988.8,771.9),(993.1,771.9),(993.8,828.1),(971.9,828.1),(981.2,803.1)]), ('line',[(945.9,866.2),(959.1,840.6),(972.5,814.1),(983.1,789.1),(991.2,768.1)]), ('wisp',[(990,765.6),(984.4,776.6),(977.5,783.8),(969.1,790.6)],[(992.5,771.9),(986.9,780.6),(979.4,786.9),(969.1,790.6)])],
     651: [(DARK,[(569,842),(586,857),(590,946),(578,951)]), ('bare',[(1002.5,765),(1006.2,768.1),(1006.2,821.9),(987.5,821.9)]), ('line',[(966.9,856.2),(981.6,829.1),(992.5,802.5),(1000.6,775.9),(1005.9,755)])]}
@@ -682,10 +704,85 @@ def area(path, step):
 def ways(g, step, least=4): return ''.join(text(np.array(r.coords)-step) for q in getattr(g,'geoms',[g]) if q.geom_type=='Polygon' and q.area>least for r in (q.exterior,*q.interiors))
 def trimmed(e, step): g = area(e[1],step); return [e[0],ways(g.difference(AWAY),step),*e[2:]] if g.intersects(AWAY) else e
 
+# The page draws a lock from its own curves, right below the head it grows out of. So that its lines go on from the lines of the head, it is told where those end: how far the outer line, the line
+# between two locks and the inner line lie beside its own, how far its shadow does, and how thick the three lines are there. Within a few rows it takes over from there.
+WIDE,ROWS,SEAM = 7.4,np.arange(-25,-10),-9
+INKS = {'#121319':1,'#15161b':1,'#1b1b1c':1,'#281210':1,'#301d16':1,'#222838':2,'#2c3140':2,'#3b4051':3,'#3c4050':3,'#3b404a':3,'#5c647a':3,'#6b7188':3}
+def crown(job):
+    i,v,lit,front,d = job; n,r = SIDES[i]; Z = 4; low = 0 if front else 9; rows,seam = ROWS+low,SEAM+low; y0 = TOP[i]; E = [v[s*L+e*K:s*L+e*K+K] for s in range(3) for e in (0,1)]; P = d['shapes']+d['patch']; B = lambda c,h: float((basis([seam/h])@c)[0])
+    ho,hm,hi = (v[s*L+2*K] for s in range(3)); oo,oi,mo,mi,ii = (B(E[k],h) for k,h in zip(range(5),(ho,ho,hm,hm,hi))); x0,x1 = int(min(e[0] for e in E))-40,int(max(e[0] for e in E))+40; X = x0 if r else SIZE-x1
+    m,w = np.zeros((len(rows)*Z,(x1-x0)*Z),np.uint8),np.zeros((len(rows)*Z,(x1-x0)*Z),np.uint8); to = lambda p: [np.rint(((q/UNIT+(0,d['top'])-(X,y0+rows[0]))*Z-.5)*16).astype(np.int32) for q in head_.curves(p)]
+    for c,p in P: cv2.fillPoly(m,to(p),INKS.get(settle.name(c),9),shift=4)
+    cv2.fillPoly(w,to(d['cut']['head']),1,shift=4); m[w==0] = 0; m = m if r else m[:,::-1]; m = m[Z//2::Z]
+    def runs(row,k): e = np.flatnonzero(np.diff(np.r_[0,(row==k).astype(np.int8),0])); slit = np.flatnonzero(e[2::2]-e[1:-1:2]<6)*2+1 if k==1 and AT[i,0]>6 else []; e = np.delete(e,np.r_[slit,np.add(slit,1)].astype(int)); return [(x0+a/Z,x0+b/Z) for a,b in zip(e[::2],e[1::2]) if b-a>4]
+    T = [[(rows[-1],*q)] for q in runs(m[-1],1)]
+    for y,row in zip(rows[-2::-1],m[-2::-1]):
+        q = runs(row,1)
+        for t in T:
+            c = min(q,key=lambda p: abs(p[0]-t[-1][1])+abs(p[1]-t[-1][2]),default=None)
+            if c and abs(c[0]-t[-1][1])<2 and abs(c[1]-t[-1][2])<2: t.append((y,*c))
+    def end(t): t = np.array(t[:12]); return [float(np.polyval(np.polyfit(t[:,0],t[:,k],1),seam)) for k in (1,2)] if len(t)>5 else [t[0,1],t[0,2]]
+    hair = lambda x: np.median([row[int(np.clip((x-x0)*Z,0,len(row)-1))] for row in m[-6:]]) in (2,3)
+    edged = lambda x: np.median([row[int(np.clip((x+1-x0)*Z,0,len(row)-1))] for row in m[-6:]])==0
+    T = [(*end(t),hair(np.median([q[1] for q in t[:6]])-1),hair(np.median([q[2] for q in t[:6]])+1)) for t in T]; first = min(ii,mi); pick = lambda f,least,q: min((t for t in q if abs(f(t))<least),key=lambda t: abs(f(t)),default=None)
+    o = pick(lambda t: t[0]+4.8-oo,14,[t for t in T if t[2]]); beside = [t for t in T if t is not o]; a = pick(lambda t: t[0]-first,12,[t for t in beside if t[3]]) or pick(lambda t: t[0]-first,6,beside); c = pick(lambda t: (t[0]+t[1])/2-(oi+mo)/2,18,[t for t in T if t[2] and t[3] and t is not o and t is not a])
+    ow = (6.4 if not front else 5.8 if edged(o[1]) else np.clip(o[1]-o[0],2.5,5.6)) if o else WIDE; out = [o[0]+ow-oo if o else 0,(c[0]+c[1])/2-(oi+mo)/2 if c else 0,a[0]-first if a else 0]; wide = [ow,np.clip(c[1]-c[0],1.5,9)+1 if c else 0,np.clip(a[1]-a[0],2.5,14) if a else WIDE]
+    s = []; at = first+out[2]+wide[2]; edge = mi-2+(mo-mi)*float((basis([seam/hm])@lit)[0])
+    for row in m[-4:]: q = [b for g,b in runs(row,2) if b>at and g<oo and b-g>5]; s.append(min(q,key=lambda b: abs(b-edge)) if q else at-2)
+    return num_(np.r_[out[0],out[1],out[2],np.median(s)-edge,wide])
+# On some ways a lock changes from behind her cheek to before it. The edge that is hidden there then runs along the outline of the cheek, or half way it would come out over her face.
+def switched(C): O = lambda n,r: C[str(n)]['over'][r]; return {(e[1] if O(e[0],r) else e[0],r) for e in settle.DATA['edges'] for r in (0,1) if O(e[0],r)!=O(e[1],r)}
+def tucked(i, d, V, TOP):
+    n,r = SIDES[i]; v = V[i].copy(); g = area(d['cut']['head'],np.array([0,d['top']])); ys = np.arange(3,.6*v[L+2*K],3); near = v[2*L]
+    def end(y): q = g.intersection(LineString([(0,TOP[i]+y),(SIZE,TOP[i]+y)])); x = [b if r else SIZE-a for p in getattr(q,'geoms',[q]) if not p.is_empty for a,_,b,_ in [p.bounds]]; return min((b for b in x if abs(b-near)<60),key=lambda b: abs(b-near),default=np.nan)
+    x = np.array([end(y) for y in ys])-8; own = basis(ys/v[2*L+2*K])@v[2*L:2*L+K]; ends = np.flatnonzero(~(x>own-4)|(np.abs(np.diff(x,prepend=x[0]))>4)); k = ends[0] if len(ends) else len(ys)
+    if k<4: return v
+    ys,x = ys[:k],x[:k]
+    for s,e in ((1,1),(2,0),(2,1)):
+        u = KNOTS*v[s*L+2*K]; c = v[s*L+e*K:s*L+e*K+K]; q = u<=ys[-1]; c[q] = np.maximum(c[q],np.interp(u[q],ys,x))
+    return v
+num_ = lambda v: [int(q) if q==int(q) else q for q in (round(float(q),1) for q in v)]
+
+# Between two drawings the head is bent by a mesh, a lock is drawn from curves half way between theirs. Where a lock begins, the mesh is led so that the lines above it arrive where the lines of the
+# lock do; around that place this fades out.
+def led(data, tuck):
+    N = settle.N; H = SIZE/N; x,y = np.meshgrid(np.arange(N+1)*H,np.arange(N+1)*H); ends = {}; mark = sorted({o for e in settle.DATA['edges'] for o in (*e[4:6],*e[6:])})+[len(data)]; parts = {o:data[o:mark[k+1]] for k,o in enumerate(mark[:-1])}
+    for i,(n,r) in enumerate(SIDES):
+        d = settle.DATA['drawings'][str(n)]; v = d['locks'][r]; c = v[-7:]; e = [v[5+K*k] for k in range(6)]; s = [(v[6+K*k]-v[5+K*k])/(v[h]*KNOTS[1]) for k,h in ((0,1),(1,1),(3,2))]
+        ends[n,r] = v[0]-(9 if d['over'][r] else 0),[(e[0]+c[0]-c[4]/2,s[0]),((e[1]+e[2])/2+c[1],s[1]) if c[5] else None,(min(e[3],e[4])+c[2]+min(c[6],7)/2,s[2]) if d['over'][r] or (n,r) in tuck else None]
+    for e in settle.DATA['edges']:
+        for a,b,o in ((e[0],e[1],e[4]),(e[1],e[0],e[5])):
+            f = settle.shifts(o).astype(float); add = np.zeros_like(f[...,0])
+            look = lambda px,py: [float(cv2.remap(f[...,k].astype(np.float32),np.float32([[px/H]]),np.float32([[py/H]]),cv2.INTER_LINEAR)[0,0]) for k in (0,1)]
+            for r in (0,1):
+                (ya,A),(yb,B) = ends[a,r],ends[b,r]; P = []
+                for p,q in zip(A,B):
+                    if p and q: px = p[0] if r else SIZE-p[0]; mx,my = look(px,ya-3); d = (q[0]+q[1]*(ya+my-yb)-p[0])*(1 if r else -1)-mx; P.append((px,d if abs(d)<24 else 0))
+                if not P or max(abs(d) for _,d in P)<.8: continue
+                X = np.array([p[0] for p in P]); G = np.exp(-((X[:,None]-X)/26)**2/2)+np.eye(len(X))*.05; W = np.linalg.solve(G,np.array([p[1] for p in P]))
+                add += (np.exp(-((x[...,None]-X)/26)**2/2)@W)*np.exp(-((y-ya+3)/48)**2/2)
+            if add.any(): f[...,0] += add; parts[o] = coded(settle.pin(f))
+    out = bytearray(); at = {}
+    for o in mark[:-1]: at[o] = len(out); out += parts[o]
+    for e in settle.DATA['edges']: e[4:] = [at[o] for o in e[4:]]
+    return bytes(out)
+def coded(f):
+    out = bytearray()
+    for v in np.diff(np.rint(f*4).astype(int),axis=1,prepend=0).ravel():
+        v = int(v); v = v<<1 if v>=0 else (-v<<1)-1
+        while v>127: out.append(v&127|128); v >>= 7
+        out.append(v)
+    return out
+
 def pack(src, out):
     z = np.load(f'{settle.WORK}/strands.npz'); V,F = z['V'],z['F']; C = json.load(open(f'{settle.WORK}/cuts.json')); num = lambda v,k: [int(q) if q==int(q) else q for q in (round(float(q),k) for q in v)]
     box = lambda top,*p: [round(float(v),1) for v in (lambda q: (q[:,0].min(),q[:,1].min()+top,q[:,0].max(),q[:,1].max()+top))(np.vstack([v for q in p for v in head_.curves(q)] or [np.zeros((2,2))])/UNIT)]
     with ProcessPoolExecutor(min(4,os.cpu_count())) as p: thin = dict(zip(D,p.map(slim,[(k,D[k],C[k]) for k in D],chunksize=4)))
+    for k in D: D[k]['shapes'],D[k]['patch'] = thin[k][0],thin[k][1]['patch']; D[k]['cut']['head'] = thin[k][1]['head']
+    tuck = switched(C)
+    for i,(n,r) in enumerate(SIDES):
+        if (n,r) in tuck: V[i] = tucked(i,D[str(n)],V,TOP)
+    with ProcessPoolExecutor(min(4,os.cpu_count())) as p: top = list(p.map(crown,[(i,V[i],F[i],C[str(n)]['over'][SIDES[i][1]],{q:D[str(n)][q] for q in ('shapes','patch','cut','top')}) for i,(n,_) in enumerate(SIDES)],chunksize=8))
     b = settle.DATA['body']; front,behind = sewn(b)
     for part in ('base','mend'): b[part] = [e for e in (trimmed(e,b['step']) for e in b[part]) if e[1]]
     b['mend'] += front; b['back'] += behind
@@ -697,8 +794,8 @@ def pack(src, out):
         if 'gone' in c: d['cut']['gone'] = c['gone']; d['behind'] = c['behind']; d['box']['tail'] = box(d['top'],c['gone'])
         else: d['cut'].pop('gone',None)
         d['cut'].pop('tail',None)
-        for r in (0,1): i = SIDES.index((int(n),r)); v = V[i]; d['locks'].append(num([TOP[i],v[2*K],v[L+2*K],v[2*L+2*K]],1)+num([np.clip((4-AT[i,0])/20,0,1)],2)+num(np.r_[v[:2*K],v[L:L+2*K],v[2*L:2*L+2*K]],1)+num(F[i],2))
-    raw = gzip.decompress(base64.b64decode(open(src).read().split('"')[1])); data = raw[raw.index(b'\n')+1:]; z = gzip.compress(json.dumps(settle.DATA,separators=(',',':')).encode()+b'\n'+data,9); open(out,'w').write('window.HEAD="'+base64.b64encode(z).decode()+'";\n'); print(len(z))
+        for r in (0,1): i = SIDES.index((int(n),r)); v = V[i]; d['locks'].append(num([TOP[i],v[2*K],v[L+2*K],v[2*L+2*K]],1)+num([np.clip((4-AT[i,0])/20,0,1)],2)+num(np.r_[v[:2*K],v[L:L+2*K],v[2*L:2*L+2*K]],1)+num(F[i],2)+top[i])
+    raw = gzip.decompress(base64.b64decode(open(src).read().split('"')[1])); data = led(raw[raw.index(b'\n')+1:],tuck); z = gzip.compress(json.dumps(settle.DATA,separators=(',',':')).encode()+b'\n'+data,9); open(out,'w').write('window.HEAD="'+base64.b64encode(z).decode()+'";\n'); print(len(z))
 
 if __name__=='__main__':
     src,gaze,out,work = sys.argv[1:5]; os.makedirs(work,exist_ok=True); begin(src,gaze,work)

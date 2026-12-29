@@ -210,7 +210,7 @@ const Gaze = (() => {
     const a = Drawing.info(from).locks, b = Drawing.info(to || from).locks, key = [from, to, t].join();
     [0, 1].forEach(i => {
       const old = strands[i] || null; if (old && old.key === key) return;
-      const v = a[i].map((x, k) => lerp(x, b[i][k], to ? t : 0)), edges = v.slice(5, 65), [lo, hi] = [Math.min(...edges), Math.max(...edges)], tall = Math.max(v[1], v[2], v[3]);
+      const v = a[i].map((x, k) => lerp(x, b[i][k], to ? t : 0)), edges = v.slice(5, 65), [lo, hi] = [Math.min(...edges) - 14, Math.max(...edges) + 14], tall = Math.max(v[1], v[2], v[3]);
       strands[i] = Object.assign(piece([i ? lo : SIZE - hi, v[0] - 12, i ? hi : SIZE - lo, v[0] + tall], q => Drawing.strands(q, v, !i), old), { key });
       roots[i] = piece([i ? lo : SIZE - hi, v[0] - Drawing.ROOT, i ? hi : SIZE - lo, v[0] + 30], q => Drawing.root(q, v, !i), roots[i] || null);
     });

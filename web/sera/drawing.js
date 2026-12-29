@@ -93,8 +93,15 @@ const Drawing = (() => {
   });
   const curve = (v, at) => WEIGHTS.map(w => { let x = 0; for (let k = 0; k < w.length; k++) x += w[k] * v[at + k]; return x; });
 
+  // A lock goes on from the lines of the head right above it: at its top its own lines lie where those end and are as thick as they are there.
+  const WIDE = 7.4, CROWN = 75, fade = (h, i) => 1 - rise(-9, 52, STEPS[i] * h);
+  function edges(v) {
+    const [ho, hm, hi] = v.slice(1, 4), [o, m, n] = v.slice(CROWN), move = (e, by, h) => e.map((x, i) => x + by * fade(h, i)), [oo, oi, mo, mi, ii, io, lit] = [0, 1, 2, 3, 4, 5, 6].map(k => curve(v, 5 + 10 * k));
+    return [move(oo, o, ho), move(oi, m, ho), move(mo, m, hm), move(mi, n, hm), move(ii, n, hi), move(io, Math.max(0, n), hi), lit];
+  }
+
   function strands(g, v, left) {
-    const [y0, ...rest] = v, near = v[4], tall = v.slice(1, 4), WIDE = 7.4, [oo, oi, mo, mi, ii, io, lit] = [0, 1, 2, 3, 4, 5, 6].map(k => curve(v, 5 + 10 * k)), at = (h, u) => y0 + u * h;
+    const [y0, ...rest] = v, near = v[4], tall = v.slice(1, 4), [, , , shade, outer, between, inner] = v.slice(CROWN), [oo, oi, mo, mi, ii, io, lit] = edges(v), at = (h, u) => y0 + u * h;
     const thin = u => 1 - 0.5 * Math.max(0, u) ** 2, gone = (h, u, other, e) => { const q = (u * h) / other; if (q >= 1) return null; const f = (q - ABOVE) / (1 - ABOVE) * FINE, i = Math.max(0, Math.min(FINE - 1, f | 0)); return e[i] + (e[i + 1] - e[i]) * (f - i); };
     const lean = (e, h, i) => { const a = Math.max(0, i - 1), b = Math.min(FINE, i + 1); return Math.hypot(1, (e[b] - e[a]) / ((STEPS[b] - STEPS[a]) * h)); };
     const lock = (inner, outer, h, wi, wo, more) => {
@@ -108,19 +115,20 @@ const Drawing = (() => {
     };
     const dark = (h, from, to) => { g.beginPath(); g.moveTo(to(0), at(h, STEPS[0]) - 1.5); g.lineTo(from(0), at(h, STEPS[0]) - 1.5); STEPS.forEach((u, i) => g.lineTo(from(i), at(h, u))); for (let i = FINE; i >= 0; i--) g.lineTo(to(i), at(h, STEPS[i])); g.closePath(); g.fill(); };
     const [ho, hm, hi] = tall, line = (u, gap, from) => WIDE / 2 * rise(from, from + 0.16, u) * thin(u) + (WIDE / 2) * rise(0, 7, gap) * thin(u) - 1.2 * (1 - rise(from, from + 0.04, u));
-    const full = u => WIDE * thin(u), start = 0.13 - 0.34 * near, inside = 0.42 - 0.2 * near;
+    const broad = (w, h, i) => WIDE + (w - WIDE) * fade(h, i), full = (w, h) => (u, i) => broad(w, h, i) * thin(u), joint = (h, u, i, gap) => { const k = broad(between, h, i) / WIDE; return line(u, gap, start) * k - 0.8 * (1 - k); }, start = 0.13 - 0.34 * near, inside = 0.42 - 0.2 * near;
+    const behind = i => ii[i] - 9 + (io[i] - ii[i] + 18) * Math.min(1, 5 * Math.max(0, lit[i])), side = i => mi[i] - 2 + (mo[i] - mi[i]) * lit[i] + shade * fade(hm, i);
     g.save(); if (left) { g.translate(1440, 0); g.scale(-1, 1); }
-    lock(ii, io, hi, full, (u, i) => { const m = gone(hi, u, hm, mi); return line(u, m === null ? 9 : m - io[i], inside); }, () => dark(hi, i => ii[i] - 9, i => ii[i] - 9 + (io[i] - ii[i] + 18) * Math.min(1, 5 * Math.max(0, lit[i]))));
-    lock(oi, oo, ho, (u, i) => { const m = gone(ho, u, hm, mo); return line(u, m === null ? 9 : oi[i] - m, start); }, full, () => {});
-    lock(mi, mo, hm, (u, i) => { const a = gone(hm, u, hi, ii), b = gone(hm, u, hi, io), out = a === null ? 0 : rise(-1, 8, mi[i] - a), w = full(u); return out ? w + (line(u, b === null ? 9 : mi[i] - b, inside) - w) * out : w; },
-      (u, i) => { const o = gone(hm, u, ho, oi); return o === null ? full(u) : line(u, o - mo[i], start); }, () => dark(hm, i => mi[i] - 9, i => mi[i] - 2 + (mo[i] - mi[i]) * lit[i]));
+    lock(ii, io, hi, full(inner, hi), (u, i) => { const m = gone(hi, u, hm, mi); return line(u, m === null ? 9 : m - io[i], inside); }, () => dark(hi, i => ii[i] - 9, i => behind(i) - Math.max(0, behind(0) - side(0)) * fade(hi, i)));
+    lock(oi, oo, ho, (u, i) => { const m = gone(ho, u, hm, mo); return joint(ho, u, i, m === null ? 9 : oi[i] - m); }, full(outer, ho), () => {});
+    lock(mi, mo, hm, (u, i) => { const a = gone(hm, u, hi, ii), b = gone(hm, u, hi, io), out = a === null ? 0 : rise(-1, 8, mi[i] - a), w = full(inner, hm)(u, i); return out ? w + (line(u, b === null ? 9 : mi[i] - b, inside) - w) * out : w; },
+      (u, i) => { const o = gone(hm, u, ho, oi); return o === null ? full(outer, hm)(u, i) : joint(hm, u, i, o - mo[i]); }, () => dark(hm, i => mi[i] - 9, side));
     g.restore();
   }
 
   // Where a lock grows out of her hair: more of it goes on up behind the head, so no gap opens when the two do not move alike.
   const ROOT = 44;
   function root(g, v, left) {
-    const [oo, oi, mo, mi, ii, io, lit] = [0, 1, 2, 3, 4, 5, 6].map(k => curve(v, 5 + 10 * k)), [, ho, hm, hi] = v, up = (e, h, y) => e[0] + (e[2] - e[0]) / ((STEPS[2] - STEPS[0]) * h) * y;
+    const [oo, , , mi, ii, io, lit] = edges(v), [, ho, hm, hi] = v, up = (e, h, y) => e[0] + (e[2] - e[0]) / ((STEPS[2] - STEPS[0]) * h) * y;
     const band = (inner, outer, h, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(inner[2] + 5, v[0] + STEPS[2] * h); g.lineTo(up(inner, h, -ROOT) + 5, v[0] - ROOT); g.lineTo(up(outer, h, -ROOT) - 5, v[0] - ROOT); g.lineTo(outer[2] - 5, v[0] + STEPS[2] * h); g.closePath(); g.fill(); };
     g.save(); if (left) { g.translate(1440, 0); g.scale(-1, 1); }
     band(ii[0] < mi[0] ? ii : mi, oo, Math.min(ho, hm, hi), '#3b4051'); if (lit[0] > 0.05) band(ii, io, hi, '#222838');

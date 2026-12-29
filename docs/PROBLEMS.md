@@ -105,6 +105,15 @@ What went wrong while making Sera, why, and what helped. Sorted by topic, not by
 **A corner of hair hung in the air behind her ear.** Taking the front locks out of the drawings also took the hair at her nape that lay under them.
 → The lower edge of that hair is read from the film where it shows (`hem()`), and a smooth curve leads it on to the neck or under the lock (`nape()`). Hair colour fills only what is empty above it. Where the film shows too little of the edge, a few points are typed in (`HEM`). The line of the neck starts in one line with the edge above it (`JOIN`).
 
+**The side of her neck had no outline, and the black line began with a step.** Under the jaw the shaded skin bordered directly on the dark hair at her nape, stood out a few pixels, and the line of the neck started lower down with a flat end.
+→ In these drawings the line and the hair behind it are typed in as a few points (`HAND` in `strands.py`): 72, 422 to 425, 430 to 435, and the corner under the ear in 609, 612, 613 and 626 to 629. Small patches of skin between two strands and one stray shadow went the same way. They were found by a search for small light areas with a dark line all round.
+
+**A side lock did not carry on the lines of the head.** Where a lock begins, its outlines sat up to a few pixels beside those of the drawing above, and its shade began with a horizontal cut.
+→ A lock now takes over position and width of the lines it meets and reaches its own shape further down (`crown()` in `strands.py`, `edges()` in `drawing.js`). Half way between two drawings the bending mesh leads the lines of the head to the lines of the lock (`led()`). `seams.py` measures how far the two miss each other on the way: the outer line is off by more than 6 pixels in 0 of 516 places, before in 7. The inner line still misses more often, mostly where the head hides it. At rest, bends of 2 to 3 pixels remain in places on the far side of the face.
+
+**A grey rectangle flashed on her cheek half way between two drawings.** On ten ways a lock changes from behind the head to in front of it, and the edge that the cheek normally hides showed through.
+→ On these ways the hidden edge runs along the outline of the cheek (`tucked()`).
+
 ## Whole figure
 
 **Her shoulder stretched like rubber when the mouse moved fast.** One drawing per pose was bent by a mesh.
