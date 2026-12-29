@@ -19,17 +19,18 @@ const Gaze = (() => {
   };
   // What catches her eye when she looks around on her own: degrees to the right and down, and how often.
   const SIGHTS = [[0, 1, 3], [-32, 1, 2], [32, 0, 2], [-16, 0, 1.5], [15, 0, 1.5], [-32, 26, 1], [26, 28, 1], [-4, 30, 1], [-2, -30, 1], [-37, -29, 1], [36, -30, 1]];
-  const SIZE = 1440, DEG = 180 / Math.PI, TOP = 720, PUSH = 3000, SPRING = 7.5, BEND_LOW = 380, MEMORY = 260e6, SWAY = [0.5, 0.1];
+  const SIZE = 1440, DEG = 180 / Math.PI, TOP = 720, PUSH = 3000, SPRING = 7.5, BEND_LOW = 380, MEMORY = 260e6, SWAY = [0.5, 0.1, 13, 23], SIDE = 34;
   const VERT = `#version 300 es
-    in vec2 at; in vec2 far; uniform float t; uniform vec4 view; uniform vec3 jaw, sway; uniform vec2 screen, face, lean; uniform float side; uniform vec4 crop; out vec2 uv, rest;
-    vec2 drift(float x) { float a = (x - 720.) / 660.; return sway.xy * max(0., 1. - a * a); }
+    in vec2 at; in vec2 far; uniform float t; uniform vec4 view; uniform vec3 jaw, sway; uniform vec4 seat; uniform vec2 screen, face, lean; uniform float side, turn; uniform vec4 crop; out vec2 uv, rest;
+    vec2 drift(vec2 p) { float a = (p.x - 720.) / 660., s = (p.x - 720.) / 140., h = (p.y - 985.) / 100.; return sway.xy * max(0., 1. - a * a) + vec2(0., turn * s * exp(.5 - s * s / 2. - h * h)); }
     void main() {
-      vec2 p = at + far * t, d = (p - face) / vec2(330., 400.);
+      vec2 into = mix(seat.xz, seat.yw, smoothstep(650., 790., at.x)); float low = sway.z > 1.5 ? smoothstep(into.x, into.y, at.y) : 0.;
+      vec2 p = at + far * t * (1. - low), d = (p - face) / vec2(330., 400.);
       float depth = 1.15 * exp(-dot(d, d)) - .15, held = 1. - smoothstep(830., 1060., p.y);
       vec2 j = (p - jaw.xy) / vec2(125., 62.);
       p += lean * depth * held; p.y += jaw.z * exp(-dot(j, j));
-      uv = (at * view.z / side - crop.xy) * crop.zw; rest = (p - drift(p.x - drift(p.x).x)) * view.z / side;
-      p += drift(p.x) * mix(sway.z, smoothstep(860., 1040., p.y), step(1.5, sway.z));
+      uv = (at * view.z / side - crop.xy) * crop.zw; rest = (p - drift(p - drift(p))) * view.z / side;
+      p += drift(p) * (sway.z > 1.5 ? low : sway.z);
       gl_Position = vec4((p * view.z + view.xy) / screen * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
     }`;
   const BEND = `#version 300 es
@@ -71,7 +72,7 @@ const Gaze = (() => {
   let from = 462, to = 0, t = 0, speed = 0, route = [], behind = [], enter = [0, 0], leave = [0, 0], target = 462, held = 0, still = false;
   let view = { s: 1, x: 0, y: 0 }, side = 0, cache = new Map(), room = 8, blink = 9, nextBlink = 2, idle = { x: 0, y: 0, until: 0 }, wayOf = '';
   let seen = 0, voice = { shape: '.', chin: 0, stress: 0 }, nod = 0, chin = 0;
-  let roam = false, steady = false, calm = 0, sway = [0, 0], blank, stand, whole, strands = [], roots = [], own = { head: [0, 0], base: [0, 0], eyes: [0, 0], left: 0, dart: 0, glanced: true };
+  let roam = false, steady = false, calm = 0, sway = [0, 0], turn = 0, blank, stand, whole, strands = [], roots = [], own = { head: [0, 0], base: [0, 0], eyes: [0, 0], left: 0, dart: 0, glanced: true };
   const look = [{ x: 0, y: 0 }, { x: 0, y: 0 }], lean = { x: 0, y: 0 };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k);
   const link = (a, b) => edges.get(a + '-' + b), length = (a, b) => link(a, b).far;
@@ -321,11 +322,11 @@ const Gaze = (() => {
 
   // The layers of one picture, from the back to the front: texture, what of it, and how it moves.
   function layers(d, n, other, k) {
-    const { box, tail, over } = Drawing.info(n), still = Drawing.info('body').box, next = tail && Drawing.info(other).tail, by = tail ? next ? tail.map((v, i) => lerp(v, next[i], k)) : tail : [0, 0];
+    const { box, tail, over, seat } = Drawing.info(n), still = Drawing.info('body').box, next = tail && Drawing.info(other).tail, by = tail ? next ? tail.map((v, i) => lerp(v, next[i], k)) : tail : [0, 0];
     const crop = ({ at: [x, y, w, h] }, [u, v] = [0, 0]) => [(x + u * view.s) / side, (y + v * view.s) / side, side / w, side / h], shift = ([x0, y0, x1, y1], [u, v]) => [x0 + u, y0 + v, x1 + u, y1 + v];
     const hair = front => strands.filter((_, i) => over[i] === front).map(l => ({ x: l.x, crop: crop(l), box: l.box, moves: true, slides: true }));
     return [{ x: d.pony.x, crop: crop(d.pony, by), box: shift(d.pony.box, by), moves: true, own: true, slides: !!next },
-      { x: stand.back, box: still.back, follows: 1 }, { x: d.neck.x, crop: crop(d.neck), box: d.neck.box, moves: true, follows: 2 }, { x: stand.front, box: still.front, follows: 1 },
+      { x: stand.back, box: still.back, follows: 1 }, { x: d.neck.x, crop: crop(d.neck), box: d.neck.box, moves: true, follows: 2, seat }, { x: stand.front, box: still.front, follows: 1 },
       ...(d.dusk ? [{ x: stand.dim, m: d.dusk.x, pick: [1, 0, 0, 0], crop: crop(d.dusk), box: box.shade, moves: true, lies: true }] : []),
       ...roots.map(l => ({ x: l.x, crop: crop(l), box: l.box, moves: true, slides: true })), ...hair(0), { x: d.sheet, box: box.head, moves: true }, ...hair(1)];
   }
@@ -376,10 +377,10 @@ const Gaze = (() => {
       if (!d) return;
       gl.bindFramebuffer(gl.FRAMEBUFFER, frames[i].f); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
       for (const l of layers(d, i ? to : from, i ? from : to || from, k)) {
-        within(l.box, l.moves ? 110 : 30); gl.bindVertexArray(mesh[l.own ? i + 2 : i].v);
+        within(l.box, l.moves ? 110 : 40); gl.bindVertexArray(mesh[l.own ? i + 2 : i].v);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, l.m || blank); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, l.x);
         gl.uniform4fv(u.pick, l.pick || [0, 0, 0, 1]); gl.uniform4fv(u.crop, l.crop || [0, 0, 1, 1]);
-        gl.uniform1f(u.lies, l.lies ? 1 : 0); gl.uniform1f(u.t, l.moves && !l.slides ? k : 0); gl.uniform2fv(u.lean, l.moves ? [lean.x + bow(0), lean.y + nod + bow(1)] : [0, 0]); gl.uniform3fv(u.jaw, l.moves ? jaw : rest3); gl.uniform3f(u.sway, ...sway, l.follows || 0);
+        gl.uniform1f(u.lies, l.lies ? 1 : 0); gl.uniform1f(u.t, l.moves && !l.slides ? k : 0); gl.uniform2fv(u.lean, l.moves ? [lean.x + bow(0), lean.y + nod + bow(1)] : [0, 0]); gl.uniform3fv(u.jaw, l.moves ? jaw : rest3); gl.uniform3f(u.sway, ...l.seat ? [sway[0] - SWAY[0] * AIM[i ? to : from][0], 0] : sway, l.follows || 0); gl.uniform1f(u.turn, l.seat ? 0 : turn); gl.uniform4fv(u.seat, l.seat || [0, 0, 0, 0]);
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
       }
       gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
@@ -410,7 +411,7 @@ const Gaze = (() => {
     if (still) speed = 0; else { choose(yaw, pitch, dt); travel(dt); }
 
     const a = AIM[from], b = AIM[to || from], hy = lerp(a[0], b[0], t), hp = lerp(a[1], b[1], t), ease = r => 1 - Math.exp(-dt * r);
-    calm += ((steady ? 0 : 1) - calm) * ease(3); sway = [SWAY[0] * hy * calm, SWAY[1] * hp * calm];
+    calm += ((steady ? 0 : 1) - calm) * ease(3); sway = [SWAY[0] * hy * calm, (SWAY[1] * hp - SWAY[2] * soft(Math.min(1, Math.abs(hy) / SIDE))) * calm]; turn = SWAY[3] * clamp(hy / SIDE, -1, 1) * calm;
     if (!still) { lean.x += (clamp((yaw - hy) * 0.9, -14, 14) - lean.x) * ease(5); lean.y += (clamp((pitch - hp) * 0.7, -10, 10) - lean.y) * ease(5); }
     const A = Drawing.eyes(from), B = Drawing.eyes(to || from), middle = i => lerp(A[i].cx, B[i].cx, t), between = (middle(0) + middle(1)) / 2;
     look.forEach((l, i) => {         // almost side by side, as in the film: each eye aimed at a cursor this near would squint

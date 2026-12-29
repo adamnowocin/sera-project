@@ -81,7 +81,7 @@ python3 -B settle.py WORK/jaw.js WORK/settled.js WORK/settle
 python3 -B strands.py WORK/settled.js ../../../web/sera/gaze.js ../../../web/sera/data/head.js WORK/strands
 ```
 
-`WORK` must be an absolute path here. `jaw.py` draws the jaw as one line and gives the chin its shadow. `settle.py` fits the ways to the lines and makes the ponytail a layer of its own. `strands.py` takes the head off the clothes: it turns the front locks into curves, draws what they covered, and gives the neck two even sides (about 8 minutes on four cores). Each of the three runs once on a fresh file.
+`WORK` must be an absolute path here. `jaw.py` draws the jaw as one line and gives the chin its shadow. `settle.py` fits the ways to the lines and makes the ponytail a layer of its own. `strands.py` takes the head off the clothes: it turns the front locks into curves, draws what they covered, gives the neck two even sides that end in one place inside the collar, and leads the hair at her nape to the neck (about 8 minutes on four cores). Each of the three runs once on a fresh file.
 
 Her voice, after every new `head.js` (needs `pocketsphinx`):
 

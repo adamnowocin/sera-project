@@ -9,6 +9,7 @@ for k in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS'): os.environ.setdefault(k,'1'
 import cv2, numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE]; sys.dont_write_bytecode = True
+from scipy.signal import savgol_filter
 from scipy import ndimage
 from scipy.interpolate import PchipInterpolator
 from shapely.affinity import scale, translate
@@ -51,8 +52,8 @@ def parts(v): return [(v[s*L:s*L+K],v[s*L+K:s*L+2*K],v[s*L+2*K]) for s in range(
 # ---- reading
 
 def begin(src, gaze, work):
-    global D,AIM,SIDES,AT,TOP
-    settle.setup(src,work); D = settle.D; s = open(gaze).read(); s = s[s.index('const AIM'):s.index('let canvas')]; AIM = {int(a):(float(b),float(c)) for a,b,c in re.findall(r'(\d+): ?\[(-?[\d.]+), ?(-?[\d.]+)\]',s)}
+    global D,AIM,SIDES,AT,TOP,SWAY,SIDE
+    settle.setup(src,work); D = settle.D; s = open(gaze).read(); s = s[s.index('const AIM'):s.index('let canvas')]; AIM = {int(a):(float(b),float(c)) for a,b,c in re.findall(r'(\d+): ?\[(-?[\d.]+), ?(-?[\d.]+)\]',s)}; SWAY,SIDE = (float(re.search(q,s)[1]) for q in (r'SWAY = \[([\d.]+)',r'SIDE = (\d+)'))
     SIDES = [(n,r) for n in sorted(AIM) for r in (0,1)]; AT = np.array([(AIM[n][0] if r else -AIM[n][0],AIM[n][1]) for n,r in SIDES]); E = np.array([np.mean([e['cy'] for e in D[str(n)]['eyes']]) for n,_ in SIDES]); TOP = []
     for p in AT: w = np.exp(-(((AT-p)/(6,5))**2).sum(1)/4)[:,None]; TOP.append(np.linalg.lstsq(np.c_[np.ones(len(AT)),AT-p]*w,E*w[:,0],rcond=None)[0][0]+92+2.4*max(0,-p[1]))          # a little below her ears, further down when she looks up
     TOP = np.array(TOP)
@@ -196,6 +197,7 @@ def closed(v):
     """The short lock parts from the main one only towards its tip."""
     v = v.copy(); _,(_,mi,big),(_,io,small) = parts(v); io[:5] = np.maximum(io,basis(KNOTS*small/big)@mi+1)[:5]; return v
 
+LAST = {(609,0):-16.}          # with no head beyond it, this one leans too much on the ones before: its locks hang where the film has them
 def fit():
     V = first(); off = np.zeros(len(V)); even = lambda x: np.linalg.solve(np.eye(K)+.6*D3.T@D3,x.T).T; fade = np.exp(-(KNOTS/.22)**2)
     with ProcessPoolExecutor(min(4,os.cpu_count())) as pool:
@@ -218,6 +220,7 @@ def fit():
         f = lit(i,v)
         if f is not None: G[i] = np.clip(G[i]+(f-G[i,0])*np.exp(-(KNOTS/.25)**2),0,1.1)
     with ProcessPoolExecutor(min(4,os.cpu_count())) as pool: N = necks(V,pool)
+    for k,x in LAST.items(): i = SIDES.index(k); V[i] = np.concatenate([np.r_[a+x*(1-fade),b+x*(1-fade),h] for a,b,h in parts(V[i])])
     np.savez(f'{settle.WORK}/strands.npz',V=np.array([closed(v) for v in V]),F=G,N=N)
 
 # ---- taking the old locks out
@@ -300,6 +303,7 @@ def tidy(head, want, face, ears, lines, inky, line, locks, ear):
     slit = by&~out&~over&(cv2.morphologyEx((rim|over|mass).astype(np.uint8),cv2.MORPH_CLOSE,ball(3))>0)&grow(rim,4); out |= slit; w[slit] = line; return out,w
 
 SKIN,DIM = '#ffe1c7','#dda290'; LINE,DARK = settle.LINE,settle.DARK; WIDE = 8          # the line at the side of the neck
+HOME,SEAT = (592.,846.),985          # where the neck stands in the collar of the one set of clothes, and from which row down it always does: above it goes with her head
 def big(m, least): l,s = bits(m); return np.isin(l,[j for j in range(1,len(s)) if s[j,4]>=least])
 def pointed(m, body, rows):
     """Wisps on the outside that end as if cut with scissors run out in a point. m: her hair, body: all that is not background."""
@@ -334,6 +338,41 @@ def tapered(line, way):
     v,u = np.nonzero(line); k = int((u*way).argmax()); tip = np.array([u[k],v[k]],float); p = np.c_[u,v]-tip; p = p[np.hypot(*p.T)<45]; c = p.mean(0); e = np.linalg.svd(p-c,full_matrices=False)[2][0]; e = e if e[1]<0 else -e; o = np.array([-e[1],e[0]]); o = o if o[0]*way>0 else -o
     s,h = (p-c)@e,(p-c)@o; end = s.max(); at = np.arange(end-17,end+1); edge_ = np.array([h[np.abs(s-a)<1.2].max() for a in at]); edge_ = np.polyval(np.polyfit(at[:12],edge_[:12],1),at)+.8; inner = edge_-5*((at-at[0])/17)**1.5
     return np.vstack([tip+c+a*e+b*o for a,b in zip(at,inner)]+[tip+c+(end+4)*e+inner[-1]*o,tip+c+(end+4)*e+(edge_[-1]+6)*o,tip+c+at[0]*e+(edge_[0]+6)*o])+.5
+
+LEAD = 14          # how far from the pony tail the line under the hair behind her ear begins
+HEM = {(420,1): [(1020,755),(1000,775),(981,790),(962,803),(950,810)], (421,1): [(1031,733),(1001,760),(972,787),(958,798)],          # where too little of it is seen in the film to be led on by itself
+       (435,0): [(400,745),(412,760),(425,774),(436,784),(450,795),(466,806),(478,813)], (436,0): [(390,748),(410,766),(426,783),(450,803),(473,818),(488,827)]}
+def through(p, step=2.):
+    """An even, smooth curve through points."""
+    p = np.array(p,float); s = np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))]; u = np.arange(0,s[-1],step); return np.c_[PchipInterpolator(s,p[:,0])(u),PchipInterpolator(s,p[:,1])(u)],u
+
+def hem(n, r):
+    """The lower edge of the hair behind her ear in the film, from the pony tail down to where a lock or a loose wisp hides it, as a smooth curve that can be led on: its points for lengths along it, and the way out of the hair there. Nothing where it is not seen."""
+    if AIM[n][0]*(1-2*r)<12: return
+    if (n,r) in HEM: p,s = through(HEM[n,r]); g = np.gradient(p,axis=0); g /= np.hypot(*g.T)[:,None]; return p,np.c_[-g[:,1],g[:,0]]*np.sign(g[:,:1]),s-s[-1]+60
+    f = (lambda m: m) if r else (lambda m: m[:,::-1]); t = f(tones(n)); i = SIDES.index((n,r)); y0 = int(TOP[i]); x0 = int(parts(np.load(f'{settle.WORK}/strands.npz')['V'][i])[0][0][:4].max()); v,u = np.mgrid[0:SIZE,0:SIZE]; bg = t==0
+    ear = (t==3)&(u>=x0-30)&(v>=y0-190)&(v<y0+20); far = cv2.distanceTransform((~big(ear,250)).astype(np.uint8),2,5); b = cv2.GaussianBlur(bg.astype(np.float32),(0,0),3.5); way = np.degrees(np.arctan2(cv2.Sobel(b,cv2.CV_32F,0,1),cv2.Sobel(b,cv2.CV_32F,1,0)))
+    m = bg&grow(~bg,1)&(way>18)&(way<80)&(far<150)&(u>=x0-12)&(v>=y0-120)&(v<y0+230); l,s = bits(grow(m,1))
+    if len(s)<2: return
+    j = max(range(1,len(s)),key=lambda j: np.hypot(s[j,2],s[j,3])-.3*far[(l==j)&m].min()); p = np.argwhere(m&(l==j))[:,::-1].astype(float); e = np.array([-s[j,2],s[j,3]],float); long = np.hypot(*e)
+    if long<24: return
+    e /= long; o = np.array([e[1],-e[0]]); c = p.mean(0); a,h = (p-c)@e,(p-c)@o; ok = (a>a.min()+4)&(a<a.max()-7)
+    for _ in range(4): q = np.polyfit(a[ok],h[ok],2 if long>50 else 1); d = np.abs(h-np.polyval(q,a)); ok = (a>a.min()+4)&(a<a.max()-7)&(d<max(1.5,2.5*np.median(d[ok])))
+    q0,q1 = a[ok].min(),a[ok].max(); s = np.arange(q0-6,q1+112,2.); bend = np.polyval(np.polyder(q),np.clip(s,q0,q1)); h = np.where(s<q1,np.polyval(q,s),np.polyval(q,q1)+np.polyval(np.polyder(q),q1)*(s-q1))-1
+    at,out = c+s[:,None]*e+h[:,None]*o+.5,o-bend[:,None]*e; out /= np.hypot(*out.T)[:,None]
+    if not r: at,out = np.c_[SIZE-at[:,0],at[:,1]],out*(-1,1)
+    return at,out,s-q1
+
+def nape(n, r, head, neck, lock, skin):
+    """The hair behind her ear led on to her neck or in under the lock beside it, given the areas of the head as it is, of the neck, of the lock and of the skin above: colours to lay over her head, what of the head goes, and the same hair as it is under her neck."""
+    e = hem(n,r)
+    if e is None: return
+    p,o,s = e; i,j = np.rint(p).astype(int).clip(0,SIZE-1).T; deep = lambda m: cv2.distanceTransform(m.astype(np.uint8),2,5)[j,i]; stop = np.flatnonzero((s>0)&((deep(neck)>14)|(deep(lock)>20))); k = int(stop[0])+1 if len(stop) else len(s); p,o,s = p[:k],o[:k],s[:k]
+    strip = lambda a,b,k=slice(None): Polygon(np.r_[p[k]+a*o[k],(p[k]+b*o[k])[::-1]]).buffer(0); body,face = (scale(jaw.solid(head_.curves(outline(m,0))),1/UNIT,1/UNIT,origin=(0,0)) if m.any() else Polygon() for m in (neck,grow(skin,7)))
+    hair,line = strip(-130,0).difference(head.buffer(-2)).union(strip(-45,0,(s>-42)&(s>s[0]+LEAD+1))).difference(face),strip(-7,0,s>s[0]+LEAD)
+    return [[DARK,hair.difference(body)],[LINE,line.difference(body)]],strip(0,26),[[DARK,hair],[LINE,line]]
+
+JOIN = {(419,1): (815,8.5), (420,1): (807,8), (421,1): (795,9), (424,1): (882,8), (431,0): (880,-7), (432,0): (889,-9), (433,0): (813,-5), (435,0): (808,-4), (436,0): (810,-7), (437,0): (852,-8.5)}          # where the line of the neck comes out from under her head, and how far it moves there to go on in one line with the edge above it
 
 def clear(n):
     """What one head is without its locks: colours to lay over them, and what of the drawing is head and neck then. over: on which side they fall before her face."""
@@ -461,18 +500,33 @@ def clear(n):
             if len(found)>6: v,u,n_ = np.array(found[-8:-3]).mean(0); fade = np.exp(-(np.maximum(y-v,0)/110)**2); n_ = np.clip(n_,6,11); wide_[r] = (WIDE+1)+(n_-WIDE-1)*fade; x[r] = x[r]+float(np.clip(u-(x[r][int(v)-700]+q*WIDE),*((-3,3) if sure.get(r) else (-14,14))))*fade
         inside = disc(np.vstack([np.c_[x[0],y],np.c_[x[1],y][::-1]]))
     known = inside&(t==3)&(k|loose|whose)&~gone&np.isin(col,(code[SKIN],code[DIM])); vote = lambda q: [cv2.GaussianBlur((known&(col==code[c])).astype(np.float32),(0,0),q) for c in (SKIN,DIM)]; pick = lambda v,least,other: np.where(v[0]+v[1]>least,np.where(v[0]>v[1],code[SKIN],code[DIM]),other); tone = pick(vote(5),.4,pick(vote(12),.01,nearest(known,col)[0])); skin = np.zeros_like(h); mid = int(x[0][0]+x[1][0])//2; strips = []
+    film,seat,start = [e.copy() for e in x],[],[]
     for r,e,q in zip((0,1),x,(-1,1)):
-        c = (e+q*WIDE/2).astype(int); r0 = next((j for j in range(int(930-y[0]),-1,-1) if head[y[j],c[j]-3:c[j]+4].all()),60); r0 = max(0,(top_[r]-int(y[0]) if r in top_ else r0)-(2 if r in corner else 14)); r0 = r0 if r in corner else next((j for j in range(r0,min(r0+15,len(y))) if head[y[j],int(e[j]+q*WIDE)]),r0); bar = np.vstack([np.c_[e+q*(WIDE-wide_[r]),y][r0:],np.c_[e+q*WIDE,y][r0:][::-1]]); both = disc(bar)|seen_; web = (cv2.morphologyEx(np.pad(both,9).astype(np.uint8),cv2.MORPH_CLOSE,ball(1))[9:-9,9:-9]>0)&~both&grow(disc(bar),3); strips.append([LINE,text(bar-(0,top))])          # no slit of light where a lock falls close by
+        c = (e+q*WIDE/2).astype(int); r0 = next((j for j in range(int(930-y[0]),-1,-1) if head[y[j],c[j]-3:c[j]+4].all()),60); r0 = max(0,(top_[r]-int(y[0]) if r in top_ else r0)-(2 if r in corner else 14)); r0 = r0 if r in corner else next((j for j in range(r0,min(r0+15,len(y))) if head[y[j],int(e[j]+q*WIDE)]),r0); start.append(r0); seat.append(int(y[r0])+12)
+    turned = np.clip(AIM[n][0]/SIDE,-1,1); seat += [max(int(SEAT-35*max(0,turned*(1-2*r))),seat[r]+80) for r in (0,1)]          # sooner on the near side, where the collar comes up
+    for r,e in enumerate(film): w = np.clip((y-seat[r])/(seat[2+r]-seat[r]),0,1); home = HOME[r]+SWAY*AIM[n][0]; x[r] = e+w*w*(3-2*w)*(home+np.clip(.15*(e[-50]-home),-6,6)-e)
+    for r,e,q in zip((0,1),x,(-1,1)):          # every line comes out from under something
+        if (n,r) in JOIN: v,off_ = JOIN[n,r]; w = np.clip((y-v)/110,0,1); x[r] = e = e+off_*(1-w*w*(3-2*w))
+        c = (e+q*WIDE/2).astype(int); start[r] = next((j for j in range(start[r],max(start[r]-130,-1),-1) if (head|seen_)[y[j],c[j]-4:c[j]+5].all()),start[r]) if r not in corner else start[r]
+    inside = disc(np.vstack([np.c_[x[0],y],np.c_[x[1],y][::-1]])); u = film[0][:,None]+(np.arange(SIZE)-x[0][:,None])*((film[1]-film[0])/(x[1]-x[0]))[:,None]; under = np.where(head.any(0),SIZE-1-head[::-1].argmax(0),y[0]); w = np.clip((y[:,None]-under)/90,0,1); u = np.arange(SIZE)+(u-np.arange(SIZE))*w*w*(3-2*w); tone[y] = np.take_along_axis(tone[y],np.rint(u).astype(int).clip(0,SIZE-1),1)          # her shadow goes along
+    for r,e,q in zip((0,1),x,(-1,1)):
+        r0 = start[r]; bar = np.vstack([np.c_[e+q*(WIDE-wide_[r]),y][r0:],np.c_[e+q*WIDE,y][r0:][::-1]]); both = disc(bar)|seen_; web = (cv2.morphologyEx(np.pad(both,9).astype(np.uint8),cv2.MORPH_CLOSE,ball(1))[9:-9,9:-9]>0)&~both&grow(disc(bar),3); strips.append([LINE,text(bar-(0,top))])          # no slit of light where a lock falls close by
         l,s = bits(cv2.dilate(web.astype(np.uint8),np.ones((7,3)))); web &= np.isin(l,[j for j in range(1,len(s)) if s[j,3]>24]); web = grow(web,1)&~inside; strips += [[LINE,p] for p in [outline(web,top)] if p]
         half = np.s_[y[r0]:,:mid] if q<0 else np.s_[y[r0]:,mid:]; skin[half] = grow(inside,1)[half]
-    skin |= grow(opened(inside&k&(t==3),2),2)&grow(inside,1)
+    skin |= (grow(opened(inside&k&(t==3),2),2)|((line>=y[min(start)])&~grow(t==0,12)))&grow(inside,1)          # under a lock too: her neck can move behind it
     for a,b in ((SKIN,DIM),(DIM,SKIN)):
         l,s = bits(skin&(tone==code[a])); tied = np.unique(l[grow(head&(want==code[a]),3)]); tone[np.isin(l,[j for j in range(1,len(s)) if s[j,4]<1500 and j not in tied])] = code[b]
     b = lambda m: cv2.GaussianBlur(m.astype(np.float32),(0,0),5); tone = np.where(b(skin&(tone==code[SKIN]))>=.5*b(skin),code[SKIN],code[DIM])
     if not d['cut'].get('shade'):          # no jaw line of its own: cut a little below the chin, through skin that is the same on both sides
         low = grow(head,6)&~head&throat&(((t==3)&(col==tone)&skin)|((t==1)&grow(head,3))); G = shape(low|(head&grow(low,6)&~grow(new,2)))
         if low.sum()>40 and G is not None: out['head'] = jaw.turn(out['head'],lambda g: g.union(G))
-    out.update(neck=layers(tone,names,skin,top)+strips); out.update(pony(n,col,names) if not d.get('tail') else {}); return out
+    line = np.arange(SIZE)[:,None]; under = []
+    for r in (0,1):
+        w = nape(n,r,translate(scale(jaw.solid(head_.curves(out['head'])),1/UNIT,1/UNIT,origin=(0,0)),0,top),(inside|disc(np.vstack([np.c_[x[r],y],np.c_[x[r]+(2*r-1)*WIDE,y][::-1]])))&(line>=y[start[r]]),rows(sides[r],V[sides[r]])[1],(t==3)&h)
+        if w is None: continue
+        put = lambda c,g: [c,''.join(text(np.array(q.exterior.coords)-(0,top)) for q in getattr(g,'geoms',[g]) if q.area>4)]; own = lambda g: scale(translate(g,0,-top),UNIT,UNIT,origin=(0,0)); plus,minus = own(unary_union([g for _,g in w[0]])),own(w[1])
+        out['patch'] = out['patch']+[put(c,g) for c,g in w[0] if g.area>4]; out['head'] = jaw.turn(out['head'],lambda g: g.difference(minus).union(plus)); under += [put(c,g) for c,g in w[2]]
+    out.update(neck=under+layers(tone,names,skin,top)+strips,seat=seat); out.update(pony(n,col,names) if not d.get('tail') else {}); return out
 
 # ---- the pony tail: its sides and the gaps in it run in one sweep, and its ends go on behind the shoulder as they come
 
@@ -538,16 +592,24 @@ def chin(d, c):
 
 # Where a short lock of the fringe meets the long one beside her cheek some pictures were torn: there the short lock, the skin behind it and the line of her cheek are drawn by hand.
 # bare: nothing of the head is left; skin: skin in the shade; line: her cheek; wisp: a lock between its outer and its inner edge, from the root down to the tip; a colour: a crumb or a hole gone over with it; pen: a finer line.
-HAND = {72: [('#ffe1c7',[(602,698),(615,698),(615,708),(602,708)]), ('skin',[(886.2,672.8),(878.1,693.1),(863.8,716.6),(860,725),(866.9,733.8),(876.2,733.8),(877.8,702.5)]), ('wisp',[(874.4,677.5),(870.6,687.5),(866.6,698.1),(857.5,715),(840.6,742.5)],[(884.4,677.5),(881.2,686.9),(877.2,695.6),(863.8,716.6),(840.6,742.5)])],
-    420: [('#ffe1c7',[(965,650),(984,650),(987,687),(960,687)])],
+HAND = {72: [('bare',[(789,872),(800,864),(835,838),(860,815),(880,803),(895,803),(895,965),(780,965)]), ('#ffe1c7',[(602,698),(615,698),(615,708),(602,708)]), ('skin',[(886.2,672.8),(878.1,693.1),(863.8,716.6),(860,725),(866.9,733.8),(876.2,733.8),(877.8,702.5)]), ('wisp',[(874.4,677.5),(870.6,687.5),(866.6,698.1),(857.5,715),(840.6,742.5)],[(884.4,677.5),(881.2,686.9),(877.2,695.6),(863.8,716.6),(840.6,742.5)])],
+    73: [('bare',[(783,876),(800,862),(830,838),(856,812),(875,803),(890,803),(890,970),(775,970)])],
+    421: [(DIM,[(872,783),(886.5,783),(884,798),(872,798)])],
+    420: [(LINE,[(867,829),(864,846),(858,874),(853,882),(855,866),(861,842)]), ('#ffe1c7',[(965,650),(984,650),(987,687),(960,687)])],
     425: [('#3b4051',[(1034,612),(1060,606),(1052,626),(1042,645),(1038,643),(1034,623)]), ('pen',[(1062.5,596),(1058,611),(1051,628),(1042,646),(1037.5,660)])],
     428: [('#ffe1c7',[(932,646),(937.4,646),(937.4,652.4),(932,652.4)])],
-    433: [(DIM,[(566,806),(579,806),(579,816),(566,816)])],
+    71: [('hem',[(921,783),(905,797),(890,813),(876,829),(868,838)])],
+    424: [('hem',[(923,802),(897,820),(872,837),(867,840)])],
+    431: [('hem',[(513,803),(537,815),(552,827),(566,839)])],
+    433: [(DIM,[(567.5,808),(580,808),(580,816),(570.5,816)]), ('hem',[(420,747),(433,759),(446,770),(456,778)])],
+    434: [('hem',[(428,761),(439,770),(455,785),(463,791)])],
     435: [('#ffe1c7',[(449,654),(464,654),(466,704),(443,704),(443,680),(449,678)])],
+    456: [(DARK,[(565.5,824),(574,834),(579,880),(590,944),(576,949),(568,900)])],
+    467: [(DARK,[(870,825),(868,860),(861,941),(849,939),(857,880),(864,830)])],
     461: [('bare',[(950.6,752.5),(956.9,752.5),(958.1,782.2),(944.1,782.2)]), ('skin',[(956.2,743.8),(949.4,758.8),(938.8,774.4),(936.2,780.6),(941.6,788.4),(947.5,771.2),(951.2,752.5)]), ('line',[(922.2,830),(931.6,808.8),(940.9,790),(947.5,771.2),(951.2,752.5)]), ('wisp',[(950,727.5),(946.9,743.1),(941.2,758.8),(933.1,772.8),(921.2,789.1)],[(961.9,727.5),(956.2,743.8),(949.4,758.8),(938.8,774.4),(921.2,789.1)])],
     462: [('bare',[(936.2,770.6),(946.9,770.6),(946.9,810),(922.5,810),(927.5,795.3)]), ('skin',[(946.9,726.6),(940,743.8),(929.1,764.1),(926.2,769.4),(929.1,780.6),(931.9,782.5),(937.8,767.2),(942.2,750)]), ('line',[(915.9,817.2),(924.4,798.4),(931.6,782.8),(937.8,767.2),(942.2,750)]), ('wisp',[(940.9,709.4),(936.6,728.8),(929.4,750.6),(920.3,771.9),(904.7,794.4)],[(954.1,709.4),(946.9,726.6),(940,743.8),(929.1,764.1),(905,793.8)])],
     464: [('bare',[(463.8,745.6),(466.9,748.8),(479.4,789.4),(486.9,811.9),(463.8,811.9)]), ('line',[(503.8,847.2),(490,820.6),(479.4,794.1),(470.6,767.5),(462.5,745)])],
-    602: [('bare',[(554,810.8),(567.7,810.8),(573.5,796.5),(578.3,796.5),(578.3,841),(554,841)]), ('#222838',[(538.7,782.8),(571,779.4),(571,801.6),(567,810.8),(559.8,813.6),(552.3,807.4)]), ('pen',[(552.3,808.5),(559.8,814.3),(567.7,811.9),(572.2,800),(573.5,779.4)])],
+    602: [(LINE,[(583,775),(590.5,775),(591,798),(586,800)])],
     603: [('#222838',[(1125,690),(1136,688),(1134,710),(1124,711)])],
     606: [('pen',[(1168,742),(1160,754),(1154.5,762),(1149.5,769.5),(1145.3,780)])],
     607: [('pen',[(1201,741),(1188,760),(1175.5,776.5),(1165,786),(1159,796)])],
@@ -560,19 +622,19 @@ HAND = {72: [('#ffe1c7',[(602,698),(615,698),(615,708),(602,708)]), ('skin',[(88
     631: [('skin',[(748.2,756.9),(743.9,756.2),(738.2,772.5),(727,800.6),(720.8,816.2),(723.9,838.1),(739.5,838.1),(739.5,781.9),(748.9,778.8)]), ('wisp',[(724.5,753.8),(720.1,778.8),(712,808.4),(703.6,833.4),(693.2,855.3)],[(743.9,753.8),(738.2,772.5),(727,800.6),(713.9,828.8),(693.2,855.3)])],
     648: [('bare',[(941.9,783.1),(948.8,783.1),(951.9,833.8),(926.2,833.8),(931.2,822.2)]), ('bare',[(479.4,760),(483.8,760),(502.5,811.2),(486.9,820.6),(480,792.5)]), ('skin',[(950.9,758.1),(942.2,773.8),(930.6,794.1),(926.2,802.5),(930,811.9),(935,811.9),(940,794.1),(942.5,776.9)]), ('skin',[(485.6,749.4),(496.9,767.5),(510,787.8),(514.4,797.2),(511.2,811.9),(505.6,808.1),(491.9,778.4),(483.8,756.6)]), ('line',[(918.8,847.2),(927.5,829.4),(935,811.9),(940,794.1),(942.5,776.9)]), ('line',[(522.5,847.2),(509.7,823.8),(500.3,800.3),(491.6,778.4),(483.8,756.6)]), ('wisp',[(941.9,757.5),(939.4,765.9),(935.6,775.3),(925.9,795.6),(907.8,823.1)],[(951.2,757.5),(947.2,765.9),(942.2,774.4),(930.6,794.1),(907.8,823.1)]), ('wisp',[(493.8,733.1),(498.1,748.8),(504.4,767.5),(515,789.4),(529.7,810.6)],[(476.9,733.1),(485.6,749.4),(496.9,767.5),(510,787.8),(529.7,810.6)])],
     650: [('bare',[(988.8,771.9),(993.1,771.9),(993.8,828.1),(971.9,828.1),(981.2,803.1)]), ('line',[(945.9,866.2),(959.1,840.6),(972.5,814.1),(983.1,789.1),(991.2,768.1)]), ('wisp',[(990,765.6),(984.4,776.6),(977.5,783.8),(969.1,790.6)],[(992.5,771.9),(986.9,780.6),(979.4,786.9),(969.1,790.6)])],
-    651: [('bare',[(1002.5,765),(1006.2,768.1),(1006.2,821.9),(987.5,821.9)]), ('line',[(966.9,856.2),(981.6,829.1),(992.5,802.5),(1000.6,775.9),(1005.9,755)])]}
+    651: [(DARK,[(569,842),(586,857),(590,946),(578,951)]), ('bare',[(1002.5,765),(1006.2,768.1),(1006.2,821.9),(987.5,821.9)]), ('line',[(966.9,856.2),(981.6,829.1),(992.5,802.5),(1000.6,775.9),(1005.9,755)])]}
 def by_hand(n, d, c):
     top,out,add,off = d['top'],[],[],[]
     def curve(p): p = np.array(p,float); s = np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))]; u = np.linspace(0,s[-1],40); return np.c_[PchipInterpolator(s,p[:,0])(u),PchipInterpolator(s,p[:,1])(u)]
     def put(color, g): out.append([color,''.join(text(np.array(q.exterior.coords)-(0,top)) for q in getattr(g,'geoms',[g]) if q.area>1)]); add.append(g)
-    for what,*p in sorted(HAND.get(n,[]),key=lambda e: ['bare','#','skin','line','pen','wisp'].index('#' if e[0][0]=='#' else e[0])):
+    for what,*p in sorted(HAND.get(n,[]),key=lambda e: ['bare','#','skin','line','pen','hem','wisp'].index('#' if e[0][0]=='#' else e[0])):
         if what[0]=='#': put(what,Polygon(p[0]).buffer(0))
         if what=='bare': off.append(Polygon(p[0]))
         if what=='skin': put(DIM,Polygon(p[0]).buffer(0))
-        if what in ('line','pen'): put(LINE,LineString(curve(p[0])).buffer(3.1 if what=='line' else 2.5))
+        if what in ('line','pen','hem'): put(LINE,LineString(curve(p[0])).buffer({'line':3.1,'pen':2.5,'hem':3.9}[what]))
         if what=='wisp':
             a,b = map(curve,p); up = lambda q: q[:1]+(q[:1]-q[3:4])*(12/np.hypot(*(q[0]-q[3]))); g = Polygon(np.r_[a,b[::-1]]).buffer(0); put(LINE,g); put('#3b4051',Polygon(np.r_[up(a),a,b[::-1],up(b)]).buffer(0).buffer(-2.7).intersection(Polygon([(0,a[0,1]-2),(1440,b[0,1]-2),(1440,2000),(0,2000)])))
-    if not out: return
+    if not out and not off: return
     own = lambda g: scale(translate(g,0,-top),UNIT,UNIT,origin=(0,0)); plus,minus = own(unary_union(add)),own(unary_union(off))
     c['head'] = jaw.turn(c['head'],lambda g: g.difference(minus).union(plus)); c['patch'] = c['patch']+out
 
@@ -583,26 +645,32 @@ def slim(job):
 
 # The clothes are the same in every picture now, so what shows where their hand-drawn and their traced part meet is gone over once: the cloth beside a line, then the line itself.
 # Colour, width, centre line; then the strips of cloth: colour, line, from and to which row, how far to its left and right.
-SEWN = [('#121319',6.6,[(586,961),(577,962.5),(569,966),(563,973),(559,984),(556,996),(551.5,1013),(546,1036),(539,1062),(535,1082),(533.1,1102),(531.5,1120),(529.7,1140),(528.8,1160),(528.6,1180),(529,1197)]),
-    ('#301d16',7.1,[(894,991),(908,1000.5),(924,1014),(940,1028.5),(960,1047),(980,1066.5),(1000,1083),(1020,1096),(1040,1105.8),(1060,1114),(1080,1122.8),(1100,1131.8),(1124,1141.5),(1140,1148)]),
-    ('#301d16',6.6,[(858.5,956),(867,958.2),(877,962.5),(885.3,970.3),(890.2,983),(894,998),(898,1016),(901.2,1036),(904.6,1058),(907,1080),(907.8,1100),(907,1120),(905.4,1140),(902.4,1160),(899,1181),(896.3,1200)]),
-    ('#281210',4.4,[(580,996),(584,1003.3),(587,1007.6),(590,1011.5),(593,1015),(596,1018.2),(599,1021.2),(602,1024),(606,1027.6)])]
-CLOTHS = [('#c7c6cc',0,960,990,-20,0),('#c7c6cc',0,985,1117,-10,0),('#d0bcab',1,993,1069,0,8),('#c7c6cc',2,962.5,1056,0,7),('#d0bcab',2,1010,1164,-5.4,0)]
+SEWN = [('#121319',6.6,[(700,951.4),(665,952.7),(635,954.1),(605,957),(590,959.7),(578,963),(569,967),(563,973),(559,984),(556,996),(551.5,1013),(546,1036),(539,1062),(535,1082),(533.1,1102),(531.5,1120),(529.7,1140),(528.8,1160),(528.6,1180),(529,1197)]),
+    ('#301d16',7.1,[(891.5,989.3),(908,1000.5),(924,1014),(940,1028.5),(960,1047),(980,1066.5),(1000,1083),(1020,1096),(1040,1105.8),(1060,1114),(1080,1122.8),(1100,1131.8),(1124,1141.5),(1140,1148)]),
+    ('#301d16',6.6,[(700,951.4),(740,951.1),(785,952),(830,952),(845,953.2),(860,956.1),(870,959),(878,963.2),(885.3,970.3),(890.2,983),(894,998),(898,1016),(901.2,1036),(904.6,1058),(907,1080),(907.8,1100),(907,1120),(905.4,1140),(902.4,1160),(899,1181),(896.3,1200)]),
+    ('#281210',4.8,[(577.5,986.0),(579.1,990.7),(580.9,995.1),(583.8,1001.8),(588.1,1009.2),(593.7,1016.2),(600.2,1022.8),(607.3,1029.1),(614.7,1034.9),(622.1,1040.4),(629.5,1045.6),(637.0,1050.5),(644.7,1055.2),(652.6,1059.6),(660.9,1064.0),(669.2,1068.6),(677.3,1073.5),(685.0,1079.1),(691.8,1085.6),(697.2,1093.1),(701.7,1101.3),(705.3,1110.0),(707.9,1119.0)]),
+    ('#281210',4.8,[(872.3,975.5),(870.4,980.1),(868.3,984.3),(864.6,990.8),(858.3,999.1),(850.7,1006.9),(842.7,1014.1),(834.6,1020.8),(826.3,1027.1),(817.8,1033.1),(809.0,1038.8),(799.9,1044.4),(790.5,1049.9),(781.0,1055.3),(771.4,1060.5),(762.0,1065.4),(752.6,1070.3),(743.6,1075.9),(735.1,1082.7),(727.9,1091.2),(722.7,1100.7),(719.4,1110.7),(715.1,1121.0)])]
+CLOTHS = [('#c7c6cc',0,960,990,-20,0),('#c7c6cc',0,985,1117,-10,0),('#d0bcab',1,993,1069,0,8),('#c7c6cc',2,962.5,1056,0,7),('#d0bcab',2,1010,1164,-5.4,0),
+    ('#c7c6cc',3,980,1003,0,5.4),('#f8f8f4',3,999,1111,0,5.4),('#c7c6cc',3,1107.2,1121,0,5.4),('#c7c6cc',4,970,1008,-5.4,0),('#f8f8f4',4,1004,1112,-5.4,0),('#c7c6cc',4,1108.6,1123,-5.4,0)]
 SHADE = ('#d0bcab',[(527.6,1068),(532,1068),(526,1128),(520.6,1128),(520,1107),(521.2,1097)])
-TUCKED = {0:(569,-1),2:(877,1)}          # from its end to here the edge of the collar runs behind her neck, however far that comes over in a picture
-BEHIND = Polygon([(569.3,950),(604,950),(604,1023),(592,1009),(586.2,1001.2),(586.2,984),(569.3,965)])          # the tip of the collar next to it: nothing of it lies in front
+TUCKED = {0:(571,-1),2:(876,1)}          # from its end to here the edge of the collar runs behind her neck
+curve = lambda p: (lambda s: (lambda u: np.c_[PchipInterpolator(s,p[:,0])(u),PchipInterpolator(s,p[:,1])(u)])(np.linspace(0,s[-1],150)))(np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))])
+LINES = [curve(np.array(p,float)) for _,_,p in SEWN]; LINES[3:] = [savgol_filter(p,31,3,axis=0) for p in LINES[3:]]
+def beyond(k, a, b): p = LINES[k]; w = SEWN[k][1]/2; p = p[(p[:,0]>a)&(p[:,1]<b)]; d = np.gradient(p,axis=0); n = np.c_[d[:,1],-d[:,0]]/np.hypot(*d.T)[:,None]; return Polygon(np.r_[p+n*(w-1),(p+n*(w+4))[::-1]]).buffer(0)
+def leaf(k, top, q): p = LINES[k]; return unary_union([Polygon(np.r_[top,p[:12]]).buffer(0),Polygon(np.r_[p,p[::-1]+[q,-6]]).buffer(0),LineString(p[:-6]).buffer(2.2,cap_style=2)])
+AWAY = unary_union([leaf(3,[(604,1003),(604,950),(561,950),(561,969),(565,967),(569.3,966),(571,977)],6.5),leaf(4,[(845,988),(845,944),(876.5,944),(876.5,967),(874,972)],-6.5),beyond(2,845,991),beyond(1,892,1110)])          # what a drawn line takes the place of: the tips of the collar down to its opening, and the dark rim of the hair that hung there
 def sewn(body):
-    curve = lambda p: (lambda s: (lambda u: np.c_[PchipInterpolator(s,p[:,0])(u),PchipInterpolator(s,p[:,1])(u)])(np.linspace(0,s[-1],60)))(np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))])
-    lines = [curve(np.array(p,float)) for _,_,p in SEWN]; out = [[SHADE[0],text(np.array(SHADE[1])-body['step'])]]; behind = []; tucked = lambda k,p: (p[:,0]-TUCKED[k][0])*TUCKED[k][1]<0
+    lines = LINES; out = [[SHADE[0],text(np.array(SHADE[1])-body['step'])]]; behind = []; tucked = lambda k,p: (p[:,0]-TUCKED[k][0])*TUCKED[k][1]<0
     for c,k,a,b,l,r in CLOTHS:
         p = lines[k]; d = np.gradient(p,axis=0); n = np.c_[-d[:,1],d[:,0]]/np.hypot(*d.T)[:,None]; w = (p[:,1]>=a)&(p[:,1]<=b)
         t = tucked(k,p) if k in TUCKED else np.zeros(len(p),bool)
         for u,to in ((w&t,behind),(w&~t,out)):
-            if u.sum()>1: to.append([c,text(np.r_[(p+n*l)[u],(p+n*r)[u][::-1]]-body['step'])])
+            if u.sum()>1: e = [c,text(np.r_[(p+n*l)[u],(p+n*r)[u][::-1]]-body['step'])]; to.append(trimmed(e,body['step']) if k==0 and to is out else e)
     ink = lambda c,w,p: [c,text(np.array(LineString(p).buffer(w/2,cap_style=2).exterior.coords)-body['step'])]
     for k,(c,w,_) in enumerate(SEWN):
         p = lines[k]
-        if k in TUCKED: j = int(np.flatnonzero(~tucked(k,p))[0]); behind.append(ink(c,w,p[:j+2])); p = p[j:]
+        if k>2: d = np.gradient(p,axis=0); s = np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))]; n = (np.c_[-d[:,1],d[:,0]]/np.hypot(*d.T)[:,None])*(w/2*np.minimum(np.clip((s+.6)/13,0,1),np.clip((s[-1]+.6-s)/40,0,1))**.7)[:,None]; out.append([c,text(np.r_[p+n,(p-n)[::-1]]-body['step'])]); continue          # these start in a point
+        if k in TUCKED: j = int(np.flatnonzero(~tucked(k,p))[0]); behind.append(ink(c,w,p)); p = p[j:]
         out.append(ink(c,w,p))
     return out,behind
 
@@ -612,18 +680,19 @@ def area(path, step):
         if len(q)>3: g = g.symmetric_difference(Polygon(q/UNIT+step).buffer(0))
     return g
 def ways(g, step, least=4): return ''.join(text(np.array(r.coords)-step) for q in getattr(g,'geoms',[g]) if q.geom_type=='Polygon' and q.area>least for r in (q.exterior,*q.interiors))
-def trimmed(e, step): g = area(e[1],step); return [e[0],ways(g.difference(BEHIND),step),*e[2:]] if g.intersects(BEHIND) else e
+def trimmed(e, step): g = area(e[1],step); return [e[0],ways(g.difference(AWAY),step),*e[2:]] if g.intersects(AWAY) else e
 
 def pack(src, out):
     z = np.load(f'{settle.WORK}/strands.npz'); V,F = z['V'],z['F']; C = json.load(open(f'{settle.WORK}/cuts.json')); num = lambda v,k: [int(q) if q==int(q) else q for q in (round(float(q),k) for q in v)]
     box = lambda top,*p: [round(float(v),1) for v in (lambda q: (q[:,0].min(),q[:,1].min()+top,q[:,0].max(),q[:,1].max()+top))(np.vstack([v for q in p for v in head_.curves(q)] or [np.zeros((2,2))])/UNIT)]
     with ProcessPoolExecutor(min(4,os.cpu_count())) as p: thin = dict(zip(D,p.map(slim,[(k,D[k],C[k]) for k in D],chunksize=4)))
-    b = settle.DATA['body']; front,behind = sewn(b); b['mend'] += front; b['back'] += behind
+    b = settle.DATA['body']; front,behind = sewn(b)
     for part in ('base','mend'): b[part] = [e for e in (trimmed(e,b['step']) for e in b[part]) if e[1]]
-    b['cut'] += ways(area(b['cut'],b['step']).intersection(BEHIND),b['step'])
-    wide = BEHIND.buffer(4,join_style=2); b['hand'] = ''.join((lambda g: ways(g.difference(wide),b['step'],0) if g.intersects(wide) else 'M'+q)(area('M'+q,b['step'])) for q in b['hand'].split('M')[1:])          # this one is drawn with an edge as well
+    b['mend'] += front; b['back'] += behind
+    b['cut'] += ways(area(b['cut'],b['step']).intersection(AWAY),b['step'])
+    wide = AWAY.buffer(4,join_style=2); b['hand'] = ''.join((lambda g: ways(g.difference(wide),b['step'],0) if g.intersects(wide) else 'M'+q)(area('M'+q,b['step'])) for q in b['hand'].split('M')[1:])          # this one is drawn with an edge as well
     for n,d in D.items():
-        d['shapes'],c = thin[n]; d['patch'] = c['patch']; d['neck'] = c['neck']; d['over'] = c['over']; d['locks'] = []; d.pop('under',None); d.pop('lay',None)
+        d['shapes'],c = thin[n]; d['patch'] = c['patch']; d['neck'] = c['neck']; d['seat'] = c['seat']; d['over'] = c['over']; d['locks'] = []; d.pop('under',None); d.pop('lay',None)
         d['cut']['head'] = c['head']; d['cut'].pop('neck',None); d['box']['head'] = box(d['top'],c['head']); d['box']['neck'] = box(d['top'],*(p for _,p in c['neck']))
         if 'gone' in c: d['cut']['gone'] = c['gone']; d['behind'] = c['behind']; d['box']['tail'] = box(d['top'],c['gone'])
         else: d['cut'].pop('gone',None)
