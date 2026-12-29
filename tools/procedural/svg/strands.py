@@ -790,30 +790,38 @@ num_ = lambda v: [int(q) if q==int(q) else q for q in (round(float(q),1) for q i
 # Between two drawings the head is bent by a mesh, a lock is drawn from curves half way between theirs. Where a lock begins, the mesh is led so that the lines above it arrive where the lines of the
 # lock do; around that place this fades out.
 # The outer edge of her hair beside her face: row by row, how far out it lies on a side of the picture; a loose lock belongs to it.
-RIM = np.arange(400,900,4)
+DOWN = np.arange(400,900,4)
 MEET = {(618,619),(619,620),(647,648),(648,649),(462,648),(648,620),(456,457),(466,467),(427,428),(460,461)}          # where a loose lock would jump aside halfway
-def edge(d):
-    m = np.zeros((SIZE,SIZE),np.uint8); cv2.fillPoly(m,[np.rint(np.asarray(v)/UNIT+(0,d['top'])).astype(np.int32) for v in head_.curves(d['cut']['head'])],1); m = m[RIM]>0; some = m.any(1)
-    return [np.where(some&(RIM<d['locks'][r][0]-12),x,np.nan) for r,x in ((0,m.argmax(1)),(1,SIZE-1-m[:,::-1].argmax(1)))]
+def outer(d):
+    m = np.zeros((SIZE,SIZE),np.uint8); cv2.fillPoly(m,[np.rint(np.asarray(v)/UNIT+(0,d['top'])).astype(np.int32) for v in head_.curves(d['cut']['head'])],1); m = m[DOWN]>0; some = m.any(1)
+    return [np.where(some&(DOWN<d['locks'][r][0]-12),x,np.nan) for r,x in ((0,m.argmax(1)),(1,SIZE-1-m[:,::-1].argmax(1)))]
 def met(f, A, B):
     N = settle.N; H = SIZE/N; x,y = np.meshgrid(np.arange(N+1)*H,np.arange(N+1)*H); add = np.zeros_like(f[...,0]); most = 0
     for r in (0,1):
-        ok = np.isfinite(A[r]); px,py = np.float32(A[r][ok]),np.float32(RIM[ok])
+        ok = np.isfinite(A[r]); px,py = np.float32(A[r][ok]),np.float32(DOWN[ok])
         if len(px)<12: continue
-        mx,my = [cv2.remap(np.float32(f[...,k]),px[:,None]/np.float32(H),py[:,None]/np.float32(H),cv2.INTER_LINEAR)[:,0] for k in (0,1)]; ok = np.isfinite(B[r]); to = np.interp(py+my,RIM[ok],B[r][ok],np.nan,np.nan) if ok.sum()>12 else np.full(len(px),np.nan)
+        mx,my = [cv2.remap(np.float32(f[...,k]),px[:,None]/np.float32(H),py[:,None]/np.float32(H),cv2.INTER_LINEAR)[:,0] for k in (0,1)]; ok = np.isfinite(B[r]); to = np.interp(py+my,DOWN[ok],B[r][ok],np.nan,np.nan) if ok.sum()>12 else np.full(len(px),np.nan)
         d = to-px-mx; d = np.where(np.abs(d)<34,d,0); d = np.where(np.isfinite(d),d,0); d = ndimage.gaussian_filter1d(ndimage.median_filter(d,9),2.5); d = np.sign(d)*np.maximum(np.abs(d)-1.5,0)
         if np.abs(d).max()<4: continue
         most = max(most,np.abs(d).max()); row = lambda v,out: np.interp(y[:,0],py,v,out,out)[:,None]; at = np.interp(y[:,0],py,px)[:,None]; far = (x-at)*(1 if r else -1); add += row(d,0)*np.where(far>0,1,np.exp(-(far/24)**2/2))
     return add,most
+CHIN = {(645,623),(609,612)}; ALONG = np.arange(560,900,4)          # where her chin would jump halfway
+def lowest(d):
+    m = np.zeros((SIZE,SIZE),np.uint8); cv2.fillPoly(m,[np.rint((np.asarray(v)/UNIT+(0,d['top']))*16).astype(np.int32) for v in head_.curves(d['cut']['head'])],1,shift=4); y = SIZE-1-m[::-1,ALONG].argmax(0).astype(float); return np.where((y>860)&(y<1070)&(np.abs(np.gradient(y,4))<1.2),y,np.nan)
+def dropped(f, g, a, b):
+    N = settle.N; H = SIZE/N; x,y = np.meshgrid(np.arange(N+1)*H,np.arange(N+1)*H); half = []
+    for n,m in ((a,f),(b,g)):
+        l = lowest(settle.DATA['drawings'][str(n)]); ok = np.isfinite(l); px,py = np.float32(ALONG[ok]),np.float32(l[ok]); q = [cv2.remap(np.float32(m[...,k]),px[:,None]/np.float32(H),py[:,None]/np.float32(H),cv2.INTER_LINEAR)[:,0]/2 for k in (0,1)]; half.append((px,py,px+q[0],py+q[1]))
+    (px,py,hx,hy),(_,_,kx,ky) = half; d = np.interp(hx,kx,ky,np.nan,np.nan)-hy; d = np.where(np.abs(d)<60,d,0); d = ndimage.gaussian_filter1d(ndimage.median_filter(d,5),1.5); col = lambda v,out: np.interp(x[0],px,v,out,out)[None]; far = y-np.interp(x[0],px,py)[None]; return col(d,0)*np.where(far>0,np.exp(-(far/90)**2/2),np.exp(-(far/45)**2/2))
 def led(data, tuck):
     N = settle.N; H = SIZE/N; x,y = np.meshgrid(np.arange(N+1)*H,np.arange(N+1)*H); ends = {}; mark = sorted({o for e in settle.DATA['edges'] for o in (*e[4:6],*e[6:])})+[len(data)]; parts = {o:data[o:mark[k+1]] for k,o in enumerate(mark[:-1])}
-    EDGE = {n: edge(settle.DATA['drawings'][str(n)]) for n in AIM}
+    SIDE_ = {n: outer(settle.DATA['drawings'][str(n)]) for n in AIM}
     for i,(n,r) in enumerate(SIDES):
         d = settle.DATA['drawings'][str(n)]; v = d['locks'][r]; c = v[-7:]; e = [v[5+K*k] for k in range(6)]; s = [(v[6+K*k]-v[5+K*k])/(v[h]*KNOTS[1]) for k,h in ((0,1),(1,1),(3,2))]
         ends[n,r] = v[0]-(9 if d['over'][r] else 0),[(e[0]+c[0]-c[4]/2,s[0]),((e[1]+e[2])/2+c[1],s[1]) if c[5] else None,(min(e[3],e[4])+c[2]+min(c[6],7)/2,s[2]) if d['over'][r] or (n,r) in tuck else None]
     for e in settle.DATA['edges']:
         for a,b,o in ((e[0],e[1],e[4]),(e[1],e[0],e[5])):
-            f = settle.shifts(o).astype(float); add,most = met(f,EDGE[a],EDGE[b]) if tuple(e[:2]) in MEET else (0,0); f[...,0] += add; parts[o] = coded(settle.pin(f)) if most else parts[o]; add = np.zeros_like(f[...,0])
+            f = settle.shifts(o).astype(float); add,most = met(f,SIDE_[a],SIDE_[b]) if tuple(e[:2]) in MEET else (0,0); f[...,0] += add; low = tuple(e[:2]) in CHIN; f[...,1] += dropped(f,settle.shifts(e[5] if o==e[4] else e[4]).astype(float),a,b) if low else 0; parts[o] = coded(settle.pin(f)) if most or low else parts[o]; add = np.zeros_like(f[...,0])
             look = lambda px,py: [float(cv2.remap(f[...,k].astype(np.float32),np.float32([[px/H]]),np.float32([[py/H]]),cv2.INTER_LINEAR)[0,0]) for k in (0,1)]
             for r in (0,1):
                 (ya,A),(yb,B) = ends[a,r],ends[b,r]; P = []

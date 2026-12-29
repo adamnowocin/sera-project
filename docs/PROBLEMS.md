@@ -129,8 +129,9 @@ What went wrong while making Sera, why, and what helped. Sorted by topic, not by
 → Used on every way, `met()` made those worse on which the ponytail changes. It stays on the ten ways where the measurement improved (`MEET`).
 
 **Her neck jumped when she looked down and turned her head.** The neck was bent with the same mesh as the face. When she looks down her chin travels far, and it took the neck along.
-→ The neck has a mesh of its own (`upright()` in `gaze.js`). For every way `guided()` works out where its two sides lie half way in both drawings and leads them to one place. They are 0.2 pixels apart now (median of 258 sides, 4.3 at most); it was 4.6, and 58 at most.
+→ The neck has a mesh of its own (`upright()` in `gaze.js`). For every way `guided()` works out where its two sides lie half way in both drawings and leads them to one place. They are 0.2 pixels apart now (median of 258 sides, 4.6 at most); it was 4.6, and 58 at most.
 → The neck then no longer moved with the lock beside it, and on six ways a gap opened between the two. On ten drawings the dark hair behind the neck goes on a little way under the lock (`backed()`, `BACK`). When one part gets a movement of its own, compare the gaps on all ways before and after.
+→ On the longest way down her chin jumped as well, by 18 pixels. The lower edge of the face now meets half way too (`dropped()`, `CHIN`), within 4 pixels. The quickest way to see such a jump: lay the frame just before the change of drawing and the one just after it over each other in two colours.
 
 ## Whole figure
 
