@@ -43,8 +43,8 @@ function recorder() {
 }
 
 const html = src => fs.readFileSync(path.join(web, src), 'utf8'), gaze = html('gaze.js'), read = name => Function(`return ${gaze.match(new RegExp(`${name} = (\\{[^}]*\\}|\\[[^\\]]*\\])`))[1]}`)();
-const AIM = read('AIM'), SWAY = read('SWAY'), SIDE = +/SIDE = (\d+)/.exec(gaze)[1];
-const stance = (yaw, pitch) => { const k = Math.min(1, Math.abs(yaw) / SIDE); return [SWAY[0] * yaw, SWAY[1] * pitch - SWAY[2] * k * k * (3 - 2 * k), SWAY[3] * k * Math.sign(yaw)]; };          // as in frame() of gaze.js
+const AIM = read('AIM'), ASIDE = read('ASIDE'), SWAY = read('SWAY'), SIDE = +/SIDE = (\d+)/.exec(gaze)[1];
+const soft = k => k * k * (3 - 2 * k), stance = (yaw, pitch) => { const k = Math.min(1, Math.abs(yaw) / SIDE), [up, down, from, to] = ASIDE; return [yaw * (up + (down - up) * soft(Math.max(0, Math.min(1, (pitch - from) / (to - from))))), SWAY[0] * pitch - SWAY[1] * soft(k), SWAY[2] * k * Math.sign(yaw)]; };          // as in frame() of gaze.js
 // A mask, not a clip: a clip cuts every shape on its own, and the dark ones below shine through along its edge.
 const CUT = 'function cut(g, d, draw, more = 0) {', drawing = html('drawing.js').replace(CUT, `${CUT} if (g.defs) { g.save(); g.hold(d, more); draw(g); return g.restore(); }`);
 if (!drawing.includes('g.defs')) throw Error('drawing.js has no cut');

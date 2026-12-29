@@ -8,7 +8,7 @@ const [url, out, part = 0, parts = 1] = process.argv.slice(2);
   await page.route('**/gaze.js*', async r => {
     const reply = await r.fetch(), body = (await reply.text()).replace('return { init, frame,', `return { poke(a, c, k) {
       from = a; to = c; t = k; route = []; behind = []; speed = 0; enter = [0, 0]; leave = [0, 0]; still = true; lean.x = lean.y = 0;
-      const h = AIM[a], q = AIM[c]; sway = [SWAY[0] * lerp(h[0], q[0], k), SWAY[1] * lerp(h[1], q[1], k)]; draw(0); return view; }, ways() { return [...edges.keys()]; }, init, frame,`);
+      const h = AIM[a], q = AIM[c]; sway = [aside(lerp(h[0], q[0], k), lerp(h[1], q[1], k)), SWAY[0] * lerp(h[1], q[1], k)]; draw(0); return view; }, ways() { return [...edges.keys()]; }, init, frame,`);
     await r.fulfill({ response: reply, body });
   });
   await page.goto(url + '#gaze'); await page.waitForFunction(() => { try { return Gaze.state.view.s !== 1 && Gaze.state.cached > 0; } catch (e) { return false; } }, null, { timeout: 60000 });
