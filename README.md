@@ -23,6 +23,25 @@ On the left is the 8K picture the standing figure was read from, on the right th
 
 <img src="showcase/nb3_and_svg.jpg" width="620" alt="The NanoBanana 3 picture next to the SVG drawing">
 
+### Next to automatic tracing
+
+The same picture turned into SVG in four ways. "My Flow" is the method from this repository, the file is [`sera_stand.svg`](svg/poses/sera_stand.svg).
+
+<img src="showcase/svg_comparison.gif" width="760" alt="One eye filling the screen: the original picture, then Adobe, Opus 5.5, Opus 5.6 and My Flow, then all five irises side by side">
+
+[Film, 68 seconds](showcase/svg_comparison.mp4)
+
+| | File size | Paths |
+| :--- | ---: | ---: |
+| My Flow | 296 KB | 484 |
+| Adobe | 703 KB | 639 |
+| Opus 5.5 | 2.7 MB | 4,891 |
+| Opus 5.6 | 3.0 MB | 8,528 |
+
+Opus 5.5 and Opus 5.6 are Claude models asked to make an SVG from the picture; both used the VTracer tracer. The Opus 5.5 file was traced from a small copy of the picture, 1333 x 2000 pixels, which costs it detail. The Adobe file came with a solid black background layer, hidden in the film.
+
+### Poses and heads
+
 Ten of her poses and 24 of the 119 drawings of her head:
 
 ![Ten poses](showcase/poses.jpg)
