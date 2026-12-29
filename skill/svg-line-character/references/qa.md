@@ -5,7 +5,9 @@ a zoom where one hand or one eye fills the view. Write down what you find, corre
 with `edits`, look again.
 
 1. **Face.** Irises round and equal, the same colour, highlights on the same side. The
-   gaze has a direction. Lash line in one piece. Blink: no white, no second row of
+   pupils lie where the picture has them, not just in the middle of the iris: `check.py`
+   measures both and names a PROBLEM with the setting that puts it right. The gaze has a
+   direction. Lash line in one piece. Blink: no white, no second row of
    lashes, brows unmoved.
 2. **Hands.** Five fingers, thickness, continuation behind the thumb, gaps open.
 3. **Lines.** No bumps at high zoom, no doubled strokes, no line that ends in the middle

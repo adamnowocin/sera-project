@@ -30,7 +30,7 @@ allowed-tools:
   - media_confirm
   - balance
 metadata:
-  version: "1.1"
+  version: "1.2"
 ---
 
 # SVG line character
@@ -129,7 +129,9 @@ python3 $S/look.py ruler reference.png eyes.jpg x0 y0 x1 y1    # read the places
 python3 $S/look.py spec CHARACTER.json spec.jpg                  # your ellipses and lids over the picture
 ```
 
-Correct the numbers until the ellipses sit on the irises. `references/example.json` is
+Correct the numbers until the ellipses sit on the irises and the pupils. A pupil is
+often not in the middle of its iris: `draw.py` and `check.py` measure it in the picture
+and print the `"pupil": [x, y, width, height]` to add. `references/example.json` is
 a whole CHARACTER.json of a finished figure, with eyes, blink and hand corrections. For the blink, order one
 picture of the same head with closed eyes (4K, about a third of the 8K price) and
 add it under `swaps`. Never draw a closed eye by squeezing the open one: the

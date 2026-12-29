@@ -46,7 +46,7 @@ if __name__=='__main__':
         from draw import through
         s = json.load(open(o[0])); a = load(os.path.join(os.path.dirname(os.path.abspath(o[0])),s['picture'])); out = []
         for e in s.get('eyes',[]):
-            x,y,w,h = e['iris'][:4]; t = e['iris'][4] if len(e['iris'])>4 else 0; p = np.array([(x-w,y-h),(x+w,y+h),*e['lid'],*e['low']],float); m = max(w,h)*.8; b = [*(p.min(0)-m),*(p.max(0)+m)]; im,k = part(a,b,900,900); b = [int(v) for v in b]; go = lambda q: (np.array(q,float)-b[:2])*k; cv2.ellipse(im,(tuple(go((x,y))),(2*w*k,2*h*k),t),(40,40,240),2,cv2.LINE_AA)
+            x,y,w,h = e['iris'][:4]; t = e['iris'][4] if len(e['iris'])>4 else 0; p = np.array([(x-w,y-h),(x+w,y+h),*e['lid'],*e['low']],float); m = max(w,h)*.8; b = [*(p.min(0)-m),*(p.max(0)+m)]; im,k = part(a,b,900,900); b = [int(v) for v in b]; go = lambda q: (np.array(q,float)-b[:2])*k; cv2.ellipse(im,(tuple(go((x,y))),(2*w*k,2*h*k),t),(40,40,240),2,cv2.LINE_AA); q = [*e.get('pupil',(x,y)),w*.34,h*.34]; q = q[:4] if len(e.get('pupil',()))>3 else [*q[:2],w*.34,h*.34]; cv2.ellipse(im,(tuple(go(q[:2])),(2*q[2]*k,2*q[3]*k),t),(40,220,240),2,cv2.LINE_AA)
             for n,c in (('lid',(40,200,40)),('low',(230,140,20))):
                 q = np.array([go(v) for v in e[n]]); xs = np.linspace(q[:,0].min(),q[:,0].max(),40); cv2.polylines(im,[np.int32(np.stack([xs,through(q)(xs)],1))],False,c,2,cv2.LINE_AA); [cv2.circle(im,tuple(np.int32(v)),5,c,-1) for v in q]
             out.append(im)

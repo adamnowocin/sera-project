@@ -1,7 +1,8 @@
 // Head and shoulders: the irises follow the pointer at once, the head travels after them through the drawings of the clips.
 // Between two drawings both are bent towards each other until their lines meet, so the head turns without steps. Her pony tail moves on its own behind the head;
 // where it passes behind her neck it is one whole pony tail that slides.
-// With her body still, only the pony tail, the neck and the head of a drawing are used, laid behind and before one torso that never moves.
+// Her clothes are one drawing for every direction. The head, the neck and the pony tail are laid behind and before them, and the locks beside her face are drawn anew in every picture,
+// so nothing that belongs to the head can change what she wears.
 const Gaze = (() => {
   // Where the head points in every drawing: degrees to the right and down.
   const AIM = {
@@ -18,26 +19,50 @@ const Gaze = (() => {
   };
   // What catches her eye when she looks around on her own: degrees to the right and down, and how often.
   const SIGHTS = [[0, 1, 3], [-32, 1, 2], [32, 0, 2], [-16, 0, 1.5], [15, 0, 1.5], [-32, 26, 1], [26, 28, 1], [-4, 30, 1], [-2, -30, 1], [-37, -29, 1], [36, -30, 1]];
-  const SIZE = 1440, DEG = 180 / Math.PI, TOP = 720, PUSH = 3000, SPRING = 7.5, BEND_LOW = 380, MEMORY = 260e6;
+  const SIZE = 1440, DEG = 180 / Math.PI, TOP = 720, PUSH = 3000, SPRING = 7.5, BEND_LOW = 380, MEMORY = 260e6, SWAY = [0.5, 0.1];
   const VERT = `#version 300 es
-    in vec2 at; in vec2 far; uniform float t; uniform vec4 view; uniform vec3 jaw; uniform vec2 screen, face, lean; uniform float side; uniform vec4 crop; out vec2 uv, rest;
+    in vec2 at; in vec2 far; uniform float t; uniform vec4 view; uniform vec3 jaw, sway; uniform vec2 screen, face, lean; uniform float side; uniform vec4 crop; out vec2 uv, rest;
+    vec2 drift(float x) { float a = (x - 720.) / 660.; return sway.xy * max(0., 1. - a * a); }
     void main() {
       vec2 p = at + far * t, d = (p - face) / vec2(330., 400.);
       float depth = 1.15 * exp(-dot(d, d)) - .15, held = 1. - smoothstep(830., 1060., p.y);
       vec2 j = (p - jaw.xy) / vec2(125., 62.);
       p += lean * depth * held; p.y += jaw.z * exp(-dot(j, j));
-      uv = (at * view.z / side - crop.xy) * crop.zw; rest = p * view.z / side;
+      uv = (at * view.z / side - crop.xy) * crop.zw; rest = (p - drift(p.x - drift(p.x).x)) * view.z / side;
+      p += drift(p.x) * mix(sway.z, smoothstep(860., 1040., p.y), step(1.5, sway.z));
       gl_Position = vec4((p * view.z + view.xy) / screen * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
     }`;
   const BEND = `#version 300 es
     precision highp float; uniform sampler2D one, two; uniform vec4 pick; uniform float lies; in vec2 uv, rest; out vec4 color;
     void main() { color = texture(one, mix(uv, rest, lies)) * dot(vec4(texture(two, uv).rgb, 1.), pick); }`;
+  // The two pictures become one. A gap between two locks closes softly where it gets thinner than a few pixels, with the darkest line beside it: it ends evenly and never in dots. A trace of colour with nothing beside it, from a fold of the mesh, goes.
   const MIX = `#version 300 es
-    precision highp float; uniform sampler2D one, two; uniform float t; out vec4 color;
-    void main() {
-      ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(one, p, 0), b = texelFetch(two, p, 0), d = abs(a - b);
+    precision highp float; uniform sampler2D one, two; uniform float t, scale; out vec4 color;
+    vec4 both(ivec2 p) {
+      vec4 a = texelFetch(one, p, 0), b = texelFetch(two, p, 0), d = abs(a - b);
       float apart = smoothstep(.27, .42, max(max(d.r, d.g), max(d.b, d.a)));
-      color = mix(a, b, mix(smoothstep(.3, .7, t), smoothstep(.49, .51, t), apart));
+      return mix(a, b, mix(smoothstep(.3, .7, t), smoothstep(.49, .51, t), apart));
+    }
+    vec4 dark(vec4 a, vec4 b) { return a.r + a.g + a.b < b.r + b.g + b.b ? a : b; }
+    void main() {
+      ivec2 p = ivec2(gl_FragCoord.xy); color = both(p);
+      if (color.a > .98) return;
+      int reach = int(ceil(5.5 * scale)) + 1; float gap = 99.; vec4 ink = vec4(0.); ivec2 way[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(1, 1), ivec2(1, -1));
+      for (int i = 0; i < 4; i++) {
+        if (both(p + way[i] * reach).a < .98 && both(p + way[i] * (reach / 2)).a < .98) continue;
+        bool left = false, right = false; vec4 c, d; float wide = 1. - color.a;
+        for (int k = 1; k <= reach && !left; k++) { c = both(p + way[i] * k); left = c.a > .98; wide += 1. - c.a; }
+        if (!left) continue;
+        for (int k = 1; k <= reach && !right; k++) { d = both(p - way[i] * k); right = d.a > .98; wide += 1. - d.a; }
+        wide *= length(vec2(way[i]));
+        if (right && wide < gap) { gap = wide; ink = dark(c, d); }
+      }
+      color += ink * (1. - color.a) * (1. - smoothstep(3. * scale, 5.5 * scale, gap));
+      if (color.a > 0. && color.a < .3) {
+        bool alone = true;
+        for (int y = -2; y <= 2 && alone; y++) for (int x = -2; x <= 2 && alone; x++) alone = both(p + ivec2(x, y)).a < .9;
+        if (alone) color = vec4(0.);
+      }
     }`;
   const ALL = `#version 300 es
     in vec2 at; void main() { gl_Position = vec4(at / 720. - 1., 0., 1.); }`;
@@ -46,7 +71,7 @@ const Gaze = (() => {
   let from = 462, to = 0, t = 0, speed = 0, route = [], behind = [], enter = [0, 0], leave = [0, 0], target = 462, held = 0, still = false;
   let view = { s: 1, x: 0, y: 0 }, side = 0, cache = new Map(), room = 8, blink = 9, nextBlink = 2, idle = { x: 0, y: 0, until: 0 }, wayOf = '';
   let seen = 0, voice = { shape: '.', chin: 0, stress: 0 }, nod = 0, chin = 0;
-  let roam = false, steady = false, fixed = false, blank, stand, whole, own = { head: [0, 0], base: [0, 0], eyes: [0, 0], left: 0, dart: 0, glanced: true };
+  let roam = false, steady = false, calm = 0, sway = [0, 0], blank, stand, whole, strands = [], roots = [], own = { head: [0, 0], base: [0, 0], eyes: [0, 0], left: 0, dart: 0, glanced: true };
   const look = [{ x: 0, y: 0 }, { x: 0, y: 0 }], lean = { x: 0, y: 0 };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k);
   const link = (a, b) => edges.get(a + '-' + b), length = (a, b) => link(a, b).far;
@@ -82,7 +107,7 @@ const Gaze = (() => {
   }
 
   function setup() {
-    bend = program(VERT, BEND); mix = program(ALL, MIX); cache.clear(); frames = []; wayOf = ''; stand = whole = null;
+    bend = program(VERT, BEND); mix = program(ALL, MIX); cache.clear(); frames = []; wayOf = ''; stand = whole = null; strands = []; roots = [];
     blank = texture(gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     const at = [], tri = [], n = grid + 1;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) at.push(x * SIZE / grid, y * SIZE / grid);
@@ -119,7 +144,7 @@ const Gaze = (() => {
     const free = root.querySelector('[data-act=roam]'), text = root.querySelector('.bar p').textContent;
     free.onclick = () => { roam = !roam; own.left = 0; free.setAttribute('aria-pressed', roam); Talk.hint(roam ? 'Sera looks around on her own.' : text); };
     const pose = root.querySelector('[data-act=steady]');
-    pose.onclick = () => { steady = !steady; budget(); pose.setAttribute('aria-pressed', steady); };
+    pose.onclick = () => { steady = !steady; pose.setAttribute('aria-pressed', steady); };
     addEventListener('keydown', e => {
       const button = { KeyB: lock, KeyR: free, KeyS: pose }[e.code];
       if (button && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !root.hidden) button.click();
@@ -133,7 +158,7 @@ const Gaze = (() => {
     view.x = Math.round(canvas.width / 2 - 700 * view.s); view.y = Math.round(canvas.height - (SIZE - 27) * view.s);
     side = Math.ceil(SIZE * view.s); sheets = [0, 1].map(() => page(side, side)); budget();
     for (const d of cache.values()) drop(d);
-    cache.clear(); if (stand && gl) for (const k in stand) gl.deleteTexture(stand[k]); if (whole && gl) gl.deleteTexture(whole.x); stand = whole = null;
+    cache.clear(); if (stand && gl) for (const k in stand) gl.deleteTexture(stand[k]); if (gl) for (const l of [whole, ...strands, ...roots]) if (l) gl.deleteTexture(l.x); stand = whole = null; strands = []; roots = [];
     if (!gl) return;
     for (const f of frames) { gl.deleteTexture(f.x); gl.deleteFramebuffer(f.f); }
     frames = [0, 1].map(() => {
@@ -142,29 +167,29 @@ const Gaze = (() => {
     });
   }
 
-  // How many drawings are kept ready; with her body still each of them needs its mask as well.
-  function budget() { room = clamp(Math.floor(MEMORY / (side * side * (steady ? 8.5 : 4.8))), 6, 99); }
+  // How many drawings are kept ready.
+  function budget() { room = clamp(Math.floor(MEMORY / (side * side * 5.4)), 6, 99); }
 
   const page = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c.getContext('2d'); };
   const wipe = (q, k) => { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, q.canvas.width, q.canvas.height); q.setTransform(k, 0, 0, k, 0, 0); return q; };
-  function drop(d) { if (gl) for (const k of ['sheet', 'tail', 'mask', 'under', 'shade']) if (d[k]) gl.deleteTexture(d[k]); }
-  function kept(q) {
+  function drop(d) { if (gl) for (const x of [d.sheet, d.neck.x, d.dusk && d.dusk.x, d.tail]) if (x) gl.deleteTexture(x); }
+  function kept(q, old) {
     if (!gl) { const c = page(q.canvas.width, q.canvas.height); c.drawImage(q.canvas, 0, 0); return c.canvas; }
-    const x = texture(gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, q.canvas); return x;
+    const x = old || texture(gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, q.canvas); return x;
   }
 
   // Something drawn on a piece of its own, just as large as its box: what it is and where it lies.
-  function piece(b, draw) {
-    const s = view.s, rim = Math.ceil(8 * s) + 1, x = Math.floor(b[0] * s) - rim, y = Math.floor(b[1] * s) - rim, w = Math.ceil(b[2] * s) - x + rim, h = Math.ceil(b[3] * s) - y + rim, q = page(w, h);
-    q.setTransform(s, 0, 0, s, -x, -y); draw(q); return { x: kept(q), at: [x, y, w, h], box: b };
+  function piece(b, draw, old) {
+    const s = view.s, rim = Math.ceil(8 * s) + 1, x = Math.floor(b[0] * s) - rim, y = Math.floor(b[1] * s) - rim, w = Math.ceil(b[2] * s) - x + rim, h = Math.ceil(b[3] * s) - y + rim, q = old ? old.q : page(w, h);
+    q.canvas.width = w; q.canvas.height = h; q.setTransform(s, 0, 0, s, -x, -y); draw(q); return { x: kept(q, old && old.x), at: [x, y, w, h], box: b, ...(old !== undefined && { q }) };
   }
 
   function sheet(n) {
     let d = cache.get(n);
     if (d) { cache.delete(n); cache.set(n, d); return d; }
-    const s = view.s, q = wipe(sheets[0], s), { top, tail, box } = Drawing.info(n), pony = tail ? whole ||= piece(Drawing.info('tail').box, u => Drawing.tail(u)) : piece(box.tail, u => Drawing.tail(u, n));
-    Drawing.bare(q, n);
-    d = { sheet: kept(q), pony, tail: tail ? null : pony.x, eyes: Drawing.eyes(n).map(e => {
+    const s = view.s, q = wipe(sheets[0], s), { top, tail, box, cut } = Drawing.info(n), pony = tail ? whole ||= piece(Drawing.info('tail').box, u => Drawing.tail(u)) : piece(box.tail, u => Drawing.tail(u, n));
+    Drawing.paint(q, n);
+    d = { sheet: kept(q), pony, neck: piece(box.neck, u => Drawing.neck(u, n)), dusk: gl && cut.shade && piece(box.shade, u => Drawing.part(u, n, 'shade', '#f00')), tail: tail ? null : pony.x, eyes: Drawing.eyes(n).map(e => {
       const x = Math.floor(e.box[0] * s), y = Math.floor(e.box[1] * s), w = Math.ceil(e.box[2] * s) - x, h = Math.ceil(e.box[3] * s) - y, bare = page(w, h);
       bare.drawImage(q.canvas, -x, -y);
       return { e, top, x, y, w, h, bare: bare.canvas, out: page(w, h), key: '' };
@@ -174,16 +199,20 @@ const Gaze = (() => {
     return d;
   }
 
-  // For the body that stands still: what of a drawing is her head and her neck, and how the neck goes on behind the collar.
-  function pieces(n) {
-    const d = sheet(n);
-    if (d.neck) return d;
-    const { lay, box, cut } = Drawing.info(n), s = view.s, q = wipe(sheets[1], s);
-    d.neck = piece(lay, u => Drawing.under(u, n)); d.under = d.neck.x;
-    if (gl && cut.shade) { d.dusk = piece(box.shade, u => Drawing.part(u, n, 'shade', '#f00')); d.shade = d.dusk.x; }
-    if (gl) { q.globalCompositeOperation = 'lighter'; Drawing.part(q, n, 'head', '#f00'); Drawing.part(q, n, 'neck', '#0f0'); q.globalCompositeOperation = 'source-over'; d.mask = kept(q); }
-    if (!stand) { stand = {}; for (const [k, of] of [['back', 'back'], ['front', 'front'], ['dim', 'front']]) { const c = wipe(sheets[0], s); Drawing.body(c, of, k === 'dim'); stand[k] = kept(c); } }
-    return d;
+  // Her clothes: what lies behind her neck, what lies before it, and the same in the shadow of her chin.
+  function clothes() {
+    stand = {}; for (const [k, of] of [['back', 'back'], ['front', 'front'], ['dim', 'front']]) { const c = wipe(sheets[0], view.s); Drawing.body(c, of, k === 'dim'); stand[k] = kept(c); }
+  }
+
+  // The locks on either side of her face, on their way from one drawing to the next.
+  function locks() {
+    const a = Drawing.info(from).locks, b = Drawing.info(to || from).locks, key = [from, to, t].join();
+    [0, 1].forEach(i => {
+      const old = strands[i] || null; if (old && old.key === key) return;
+      const v = a[i].map((x, k) => lerp(x, b[i][k], to ? t : 0)), edges = v.slice(5, 65), [lo, hi] = [Math.min(...edges), Math.max(...edges)], tall = Math.max(v[1], v[2], v[3]);
+      strands[i] = Object.assign(piece([i ? lo : SIZE - hi, v[0] - 12, i ? hi : SIZE - lo, v[0] + tall], q => Drawing.strands(q, v, !i), old), { key });
+      roots[i] = piece([i ? lo : SIZE - hi, v[0] - Drawing.ROOT, i ? hi : SIZE - lo, v[0] + 30], q => Drawing.root(q, v, !i), roots[i] || null);
+    });
   }
 
   function eyes(d, shut) {
@@ -292,13 +321,13 @@ const Gaze = (() => {
 
   // The layers of one picture, from the back to the front: texture, what of it, and how it moves.
   function layers(d, n, other, k) {
-    const { box, tail } = Drawing.info(n), still = Drawing.info('body').box, next = tail && Drawing.info(other).tail, by = tail ? next ? tail.map((v, i) => lerp(v, next[i], k)) : tail : [0, 0];
+    const { box, tail, over } = Drawing.info(n), still = Drawing.info('body').box, next = tail && Drawing.info(other).tail, by = tail ? next ? tail.map((v, i) => lerp(v, next[i], k)) : tail : [0, 0];
     const crop = ({ at: [x, y, w, h] }, [u, v] = [0, 0]) => [(x + u * view.s) / side, (y + v * view.s) / side, side / w, side / h], shift = ([x0, y0, x1, y1], [u, v]) => [x0 + u, y0 + v, x1 + u, y1 + v];
-    const pony = { x: d.pony.x, crop: crop(d.pony, by), box: shift(d.pony.box, by), moves: true, own: true, slides: !!next };
-    if (!fixed) return [pony, { x: d.sheet, moves: true }];
-    const shade = d.shade ? [{ x: stand.dim, m: d.shade, pick: [1, 0, 0, 0], crop: crop(d.dusk), box: box.shade, moves: true, lies: true }] : [];
-    return [pony, { x: stand.back, box: still.back }, { x: d.under, crop: crop(d.neck), box: d.neck.box, moves: true },
-      { x: d.sheet, m: d.mask, pick: [0, 1, 0, 0], box: box.neck, moves: true }, { x: stand.front, box: still.front }, ...shade, { x: d.sheet, m: d.mask, pick: [1, 0, 0, 0], box: box.head, moves: true }];
+    const hair = front => strands.filter((_, i) => over[i] === front).map(l => ({ x: l.x, crop: crop(l), box: l.box, moves: true, slides: true }));
+    return [{ x: d.pony.x, crop: crop(d.pony, by), box: shift(d.pony.box, by), moves: true, own: true, slides: !!next },
+      { x: stand.back, box: still.back, follows: 1 }, { x: d.neck.x, crop: crop(d.neck), box: d.neck.box, moves: true, follows: 2 }, { x: stand.front, box: still.front, follows: 1 },
+      ...(d.dusk ? [{ x: stand.dim, m: d.dusk.x, pick: [1, 0, 0, 0], crop: crop(d.dusk), box: box.shade, moves: true, lies: true }] : []),
+      ...roots.map(l => ({ x: l.x, crop: crop(l), box: l.box, moves: true, slides: true })), ...hair(0), { x: d.sheet, box: box.head, moves: true }, ...hair(1)];
   }
 
   // Only the part of the canvas where a layer can be is drawn.
@@ -310,12 +339,11 @@ const Gaze = (() => {
   }
 
   function plain(n, d) {
-    const put = (x, [a, b] = [0, 0]) => { g.setTransform(1, 0, 0, 1, view.x, view.y); g.drawImage(x, a, b); };
-    const part = name => { if (Drawing.info(n).cut[name]) { g.save(); g.setTransform(view.s, 0, 0, view.s, view.x, view.y); Drawing.clip(g, n, name); put(name === 'shade' ? stand.dim : d.sheet); g.restore(); } };
+    const { cut, over, tail } = Drawing.info(n), put = (x, [a, b] = [0, 0], [u, v] = [0, 0]) => { g.setTransform(1, 0, 0, 1, view.x, view.y); g.drawImage(x, a + u * view.s, b + v * view.s); }, hair = front => strands.forEach((l, i) => { if (over[i] === front) put(l.x, l.at); });
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height);
-    const [u, v] = Drawing.info(n).tail || [0, 0]; put(d.pony.x, [d.pony.at[0] + u * view.s, d.pony.at[1] + v * view.s]);
-    if (!fixed) return put(d.sheet);
-    put(stand.back); put(d.under, d.neck.at); part('neck'); put(stand.front); part('shade'); part('head');
+    put(d.pony.x, d.pony.at, tail || [0, 0]); put(stand.back, [0, 0], sway); put(d.neck.x, d.neck.at); put(stand.front, [0, 0], sway);
+    if (cut.shade) { g.save(); g.setTransform(view.s, 0, 0, view.s, view.x, view.y); Drawing.clip(g, n, 'shade'); put(stand.dim, [0, 0], sway); g.restore(); }
+    roots.forEach(l => put(l.x, l.at)); hair(0); put(d.sheet); hair(1);
   }
 
   // The pony tail is bent on a coarser grid than the rest.
@@ -331,7 +359,8 @@ const Gaze = (() => {
   function draw(shut) {
     const A = sheet(from), B = to ? sheet(to) : null;
     eyes(A, shut); mouth(A, from); if (B) { eyes(B, shut); mouth(B, to); }
-    if (fixed) { pieces(from); if (B) pieces(to); }
+    if (!stand) clothes();
+    locks();
     if (!gl) return B && t > 0.5 ? plain(to, B) : plain(from, A);
     const way = from + '-' + to;
     if (B && way !== wayOf) {
@@ -345,28 +374,27 @@ const Gaze = (() => {
     gl.uniform2f(u.face, lerp(a.x, b.x, t), lerp(a.y, b.y, t) + 60);
     [[A, B ? t : 0], [B, 1 - t]].forEach(([d, k], i) => {
       if (!d) return;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, B ? frames[i].f : null); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frames[i].f); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
       for (const l of layers(d, i ? to : from, i ? from : to || from, k)) {
-        within(l.box, l.moves ? 110 : 4); gl.bindVertexArray(mesh[l.own ? i + 2 : i].v);
+        within(l.box, l.moves ? 110 : 30); gl.bindVertexArray(mesh[l.own ? i + 2 : i].v);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, l.m || blank); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, l.x);
         gl.uniform4fv(u.pick, l.pick || [0, 0, 0, 1]); gl.uniform4fv(u.crop, l.crop || [0, 0, 1, 1]);
-        gl.uniform1f(u.lies, l.lies ? 1 : 0); gl.uniform1f(u.t, l.moves && !l.slides ? k : 0); gl.uniform2fv(u.lean, l.moves ? [lean.x + bow(0), lean.y + nod + bow(1)] : [0, 0]); gl.uniform3fv(u.jaw, l.moves ? jaw : rest3);
+        gl.uniform1f(u.lies, l.lies ? 1 : 0); gl.uniform1f(u.t, l.moves && !l.slides ? k : 0); gl.uniform2fv(u.lean, l.moves ? [lean.x + bow(0), lean.y + nod + bow(1)] : [0, 0]); gl.uniform3fv(u.jaw, l.moves ? jaw : rest3); gl.uniform3f(u.sway, ...sway, l.follows || 0);
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
       }
       gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
     });
-    if (!B) return;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(mix.p); gl.uniform1i(mix.u.one, 0); gl.uniform1i(mix.u.two, 1); gl.uniform1f(mix.u.t, t);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, frames[1].x); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, frames[0].x);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(mix.p); gl.uniform1i(mix.u.one, 0); gl.uniform1i(mix.u.two, 1); gl.uniform1f(mix.u.t, B ? t : 0); gl.uniform1f(mix.u.scale, view.s);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, frames[B ? 1 : 0].x); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, frames[0].x);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   }
 
   function prepare() {
-    const lacks = n => !cache.has(n) || (steady && !cache.get(n).neck), make = steady ? pieces : sheet;
-    for (const n of route.slice(0, 5)) if (lacks(n)) return make(n);
+    const lacks = n => !cache.has(n);
+    for (const n of route.slice(0, 5)) if (lacks(n)) return sheet(n);
     if (to) return;
     const near = [...nodes].sort((a, b) => dist[from][a] - dist[from][b]).slice(0, room - 1).find(lacks);
-    if (near) make(near);
+    if (near) sheet(near);
   }
 
   function frame(dt, time, resized) {
@@ -379,12 +407,10 @@ const Gaze = (() => {
       const aim = goal(time * 1000); px = (aim.x - view.x) / view.s; py = (aim.y - view.y) / view.s;
       yaw = Math.atan2(px - 700, 640) * DEG; pitch = Math.atan2(py - 640, 700) * DEG;
     }
-    if (steady !== fixed) {          // the body turns to stone, and back, while she looks straight ahead: there both bodies are the same
-      if (still || App.still || (!to && Math.hypot(AIM[from][0] + 2, AIM[from][1] - 2) < 4)) fixed = steady; else [yaw, pitch] = [-2.2, 2.3];
-    }
     if (still) speed = 0; else { choose(yaw, pitch, dt); travel(dt); }
 
     const a = AIM[from], b = AIM[to || from], hy = lerp(a[0], b[0], t), hp = lerp(a[1], b[1], t), ease = r => 1 - Math.exp(-dt * r);
+    calm += ((steady ? 0 : 1) - calm) * ease(3); sway = [SWAY[0] * hy * calm, SWAY[1] * hp * calm];
     if (!still) { lean.x += (clamp((yaw - hy) * 0.9, -14, 14) - lean.x) * ease(5); lean.y += (clamp((pitch - hp) * 0.7, -10, 10) - lean.y) * ease(5); }
     const A = Drawing.eyes(from), B = Drawing.eyes(to || from), middle = i => lerp(A[i].cx, B[i].cx, t), between = (middle(0) + middle(1)) / 2;
     look.forEach((l, i) => {         // almost side by side, as in the film: each eye aimed at a cursor this near would squint
@@ -403,5 +429,5 @@ const Gaze = (() => {
     draw(shut); prepare();
   }
 
-  return { init, frame, leave: Talk.stop, get state() { return { roam, steady, fixed, own, from, to, t, speed, route, target, look, lean, view, cached: cache.size, room }; } };
+  return { init, frame, leave: Talk.stop, get state() { return { roam, steady, sway, own, from, to, t, speed, route, target, look, lean, view, cached: cache.size, room }; } };
 })();

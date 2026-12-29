@@ -40,6 +40,13 @@ One drawing, or a list of them. Every place is in **pixels of the picture** (as
 **outer** edge of the dark rim. In three-quarter view the far iris is narrower, in
 profile much narrower and often leaning.
 
+`pupil`: centre x, centre y, half width, half height. Leave it out only when the pupil
+really lies in the middle of the iris. Often it does not: when the upper lid covers a
+part of the iris, artists draw the pupil lower and smaller, so that it stays whole. The
+dark upper half of the iris moves with it. `draw.py` measures the pupil in the picture
+and, when the drawing puts it elsewhere, prints the line to add, for example
+`"pupil": [3090.2, 1177.4, 16.9, 16.6]`. Two numbers move it and keep the usual size.
+
 `lid`: three to seven points along the **lower edge of the upper lashes**, from one
 corner to the other. `low`: the same along the **upper edge of the line under the
 eye**. Together they are the opening through which the iris is seen. Give the points
@@ -47,7 +54,7 @@ from left to right. The curve runs through every point, so a wrong one makes a b
 
 Read them off `look.py ruler PICTURE OUT.jpg x0 y0 x1 y1` over one eye at a time, a box
 of about 300 pixels. Then `look.py spec CHARACTER.json OUT.jpg` and correct until the
-ellipse hides the rim exactly. Two pixels are visible in a face.
+ellipse hides the rim exactly; the yellow one is the pupil. Two pixels are visible in a face.
 
 Colours are read from the picture. To set them by hand:
 `"colours": {"ring": "#1b2233", "iris": "#6f8fb8", "shade": "#4a648c", "light": "#a9c2df", "pupil": "#10131c"}`.

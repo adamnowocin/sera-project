@@ -60,34 +60,74 @@ const Drawing = (() => {
   // Her outline against the background is one smooth path; a dark line under the shapes closes what they leave open along it.
   function figure(g, m, dim) { const rim = new Path2D(m.rim); g.save(); g.clip(rim, 'evenodd'); g.strokeStyle = '#121319'; g.lineWidth = 5 * unit; g.stroke(rim); fill(g, m.shapes, dim); g.restore(); }
 
-  function paint(g, key) { own(g, meta[key].top, () => figure(g, meta[key])); }
+  // A head as it is without its front locks: what they covered is filled in on top.
+  function paint(g, key) { const m = meta[key]; own(g, m.top, () => cut(g, m.cut.head, q => { figure(q, m); fill(q, m.patch); })); }
+
+  // The neck between two lines, from under her head down to where the blouse closes.
+  function neck(g, key) { const m = meta[key]; own(g, m.top, () => fill(g, m.neck)); }
 
   // Which part of a drawing is her head, her neck or her pony tail, as white on nothing.
   function part(g, key, name, color) { const m = meta[key]; if (m.cut[name]) own(g, m.top, () => { g.fillStyle = color; g.fill(new Path2D(m.cut[name]), 'evenodd'); }); }
 
-  // Her pony tail lies behind the head on a sheet of its own: as drawn, with what goes on under the head and behind the shoulder; or the whole one that slides along behind her neck.
+  // Her pony tail lies behind the head on a sheet of its own, with one line all around it; or it is the whole one that slides along behind her neck.
   function tail(g, key) {
     if (!key) return own(g, 0, () => fill(g, pony.shapes));
-    const m = meta[key];
-    own(g, m.top, () => {
-      fill(g, m.behind); if (m.behind.length) { g.strokeStyle = m.behind[0][0]; g.lineWidth = 2 * unit; g.stroke(m.behind[0][2]); }
-      cut(g, m.cut.gone, q => figure(q, m), 3 * unit);
-    });
+    const m = meta[key], way = new Path2D(m.cut.gone);
+    own(g, m.top, () => cut(g, m.cut.gone, q => { figure(q, m); fill(q, m.behind); q.strokeStyle = '#121319'; q.lineWidth = 14 * unit; q.lineJoin = 'round'; q.stroke(way); }));
   }
 
-  // A drawing without its pony tail; where the whole one slides along behind it, a line closes the locks it was cut from.
-  function bare(g, key) {
-    const m = meta[key]; paint(g, key);
-    own(g, m.top, () => {
-      const gone = new Path2D(m.cut.gone); g.globalCompositeOperation = 'destination-out'; g.fill(gone, 'evenodd');
-      if (m.tail) { g.globalCompositeOperation = 'source-atop'; g.strokeStyle = '#121319'; g.lineWidth = 7 * unit; g.lineJoin = 'round'; g.stroke(gone); }
-    });
+  // The front hair beside her face: three locks on either side, each between two curves that run from the row where they leave the head down to their tip.
+  // They are drawn anew in every picture, half way between two drawings half way between their curves, so nothing about them ever jumps.
+  const KNOTS = [0, 0.1, 0.22, 0.35, 0.48, 0.6, 0.72, 0.83, 0.92, 1], FINE = 44, ABOVE = -0.02, STEPS = Array.from({ length: FINE + 1 }, (_, i) => ABOVE + (1 - ABOVE) * i / FINE);
+  const rise = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const WEIGHTS = STEPS.map(u => {
+    const n = KNOTS.length, i = Math.max(0, Math.min(n - 2, KNOTS.findIndex(k => k > u) < 0 ? n - 2 : KNOTS.findIndex(k => k > u) - 1)), h = KNOTS[i + 1] - KNOTS[i], t = Math.max(0, (u - KNOTS[i]) / h), w = new Float64Array(n);
+    const slope = (k, q) => {
+      if (!k || k === n - 1) { const a = k ? k - 1 : 0; w[a + 1] += q / (KNOTS[a + 1] - KNOTS[a]); w[a] -= q / (KNOTS[a + 1] - KNOTS[a]); return; }
+      const a = KNOTS[k] - KNOTS[k - 1], b = KNOTS[k + 1] - KNOTS[k], p = b / (a + b), r = a / (a + b);
+      w[k] += q * (p / a - r / b); w[k - 1] -= q * p / a; w[k + 1] += q * r / b;
+    };
+    w[i] += 2 * t ** 3 - 3 * t * t + 1; w[i + 1] += 3 * t * t - 2 * t ** 3; slope(i, (t ** 3 - 2 * t * t + t) * h); slope(i + 1, (t ** 3 - t * t) * h);
+    if (u < 0) slope(0, u);
+    return w;
+  });
+  const curve = (v, at) => WEIGHTS.map(w => { let x = 0; for (let k = 0; k < w.length; k++) x += w[k] * v[at + k]; return x; });
+
+  function strands(g, v, left) {
+    const [y0, ...rest] = v, near = v[4], tall = v.slice(1, 4), WIDE = 7.4, [oo, oi, mo, mi, ii, io, lit] = [0, 1, 2, 3, 4, 5, 6].map(k => curve(v, 5 + 10 * k)), at = (h, u) => y0 + u * h;
+    const thin = u => 1 - 0.5 * Math.max(0, u) ** 2, gone = (h, u, other, e) => { const q = (u * h) / other; if (q >= 1) return null; const f = (q - ABOVE) / (1 - ABOVE) * FINE, i = Math.max(0, Math.min(FINE - 1, f | 0)); return e[i] + (e[i + 1] - e[i]) * (f - i); };
+    const lean = (e, h, i) => { const a = Math.max(0, i - 1), b = Math.min(FINE, i + 1); return Math.hypot(1, (e[b] - e[a]) / ((STEPS[b] - STEPS[a]) * h)); };
+    const lock = (inner, outer, h, wi, wo, more) => {
+      const run = (a, b, up = 0) => { const p = new Path2D(); p.moveTo(b[0][0], b[0][1] - up); p.lineTo(a[0][0], a[0][1] - up); a.forEach(q => p.lineTo(...q)); for (let i = b.length; i--;) p.lineTo(...b[i]); p.closePath(); return p; };
+      const L = STEPS.map((u, i) => [inner[i], at(h, u)]), R = STEPS.map((u, i) => [outer[i], at(h, u)]), l = [], r = [];
+      for (let i = 0; i <= FINE; i++) {
+        const u = STEPS[i], a = inner[i] + wi(u, i) * lean(inner, h, i), b = outer[i] - wo(u, i) * lean(outer, h, i);
+        if (b - a < 0.2) { if (u > 0.5) { const m = (a + b) / 2; l.push([m, at(h, u)]); break; } l.push([(a + b) / 2, at(h, u)]); r.push([(a + b) / 2, at(h, u)]); } else { l.push([a, at(h, u)]); r.push([b, at(h, u)]); }
+      }
+      g.fillStyle = '#121319'; g.fill(run(L, R)); const body = run(l, r, 1.5); g.fillStyle = '#3b4051'; g.fill(body); g.save(); g.clip(body); g.fillStyle = '#222838'; more(); g.restore();
+    };
+    const dark = (h, from, to) => { g.beginPath(); g.moveTo(to(0), at(h, STEPS[0]) - 1.5); g.lineTo(from(0), at(h, STEPS[0]) - 1.5); STEPS.forEach((u, i) => g.lineTo(from(i), at(h, u))); for (let i = FINE; i >= 0; i--) g.lineTo(to(i), at(h, STEPS[i])); g.closePath(); g.fill(); };
+    const [ho, hm, hi] = tall, line = (u, gap, from) => WIDE / 2 * rise(from, from + 0.16, u) * thin(u) + (WIDE / 2) * rise(0, 7, gap) * thin(u) - 1.2 * (1 - rise(from, from + 0.04, u));
+    const full = u => WIDE * thin(u), start = 0.13 - 0.34 * near, inside = 0.42 - 0.2 * near;
+    g.save(); if (left) { g.translate(1440, 0); g.scale(-1, 1); }
+    lock(ii, io, hi, full, (u, i) => { const m = gone(hi, u, hm, mi); return line(u, m === null ? 9 : m - io[i], inside); }, () => dark(hi, i => ii[i] - 9, i => ii[i] - 9 + (io[i] - ii[i] + 18) * Math.min(1, 5 * Math.max(0, lit[i]))));
+    lock(oi, oo, ho, (u, i) => { const m = gone(ho, u, hm, mo); return line(u, m === null ? 9 : oi[i] - m, start); }, full, () => {});
+    lock(mi, mo, hm, (u, i) => { const a = gone(hm, u, hi, ii), b = gone(hm, u, hi, io), out = a === null ? 0 : rise(-1, 8, mi[i] - a), w = full(u); return out ? w + (line(u, b === null ? 9 : mi[i] - b, inside) - w) * out : w; },
+      (u, i) => { const o = gone(hm, u, ho, oi); return o === null ? full(u) : line(u, o - mo[i], start); }, () => dark(hm, i => mi[i] - 9, i => mi[i] - 2 + (mo[i] - mi[i]) * lit[i]));
+    g.restore();
+  }
+
+  // Where a lock grows out of her hair: more of it goes on up behind the head, so no gap opens when the two do not move alike.
+  const ROOT = 44;
+  function root(g, v, left) {
+    const [oo, oi, mo, mi, ii, io, lit] = [0, 1, 2, 3, 4, 5, 6].map(k => curve(v, 5 + 10 * k)), [, ho, hm, hi] = v, up = (e, h, y) => e[0] + (e[2] - e[0]) / ((STEPS[2] - STEPS[0]) * h) * y;
+    const band = (inner, outer, h, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(inner[2] + 5, v[0] + STEPS[2] * h); g.lineTo(up(inner, h, -ROOT) + 5, v[0] - ROOT); g.lineTo(up(outer, h, -ROOT) - 5, v[0] - ROOT); g.lineTo(outer[2] - 5, v[0] + STEPS[2] * h); g.closePath(); g.fill(); };
+    g.save(); if (left) { g.translate(1440, 0); g.scale(-1, 1); }
+    band(ii[0] < mi[0] ? ii : mi, oo, Math.min(ho, hm, hi), '#3b4051'); if (lit[0] > 0.05) band(ii, io, hi, '#222838');
+    g.restore();
   }
 
   function clip(g, key, name) { g.translate(0, meta[key].top); g.scale(1 / unit, 1 / unit); g.clip(new Path2D(meta[key].cut[name]), 'evenodd'); }
-
-  // For a body that stands still: the neck goes on below the collar of its own drawing.
-  function under(g, key) { own(g, meta[key].top, () => fill(g, meta[key].under)); }
 
   // Drawn whole on a sheet of its own and cut out once: a clip would let the lower layers show along its edge. more: how much wider than the cut.
   function cut(g, d, draw, more = 0) {
@@ -102,7 +142,7 @@ const Drawing = (() => {
     own(g, y, () => {
       if (name === 'back') return fill(g, torso.back);
       const m = meta[torso.of];
-      cut(g, torso.hand, q => { fill(q, torso.base, dim); fill(q, m.shapes, dim); }); cut(g, torso.cut, q => figure(q, m, dim)); fill(g, torso.mend, dim);
+      cut(g, torso.hand, q => { fill(q, torso.base, dim); fill(q, m.shapes, dim); }, 4 * unit); cut(g, torso.cut, q => figure(q, m, dim)); fill(g, torso.mend, dim);
     });
     g.restore();
   }
@@ -217,5 +257,5 @@ const Drawing = (() => {
     }
     g.restore();
   }
-  return { load, paint, bare, part, clip, tail, under, body, eye, locks, iris, polygon, mouth, shifts, eyes: key => meta[key].eyes, info: key => key === 'body' ? torso : key === 'tail' ? pony : meta[key], stops: key => meta[key].stop };
+  return { load, strands, root, ROOT, paint, neck, part, clip, tail, body, eye, locks, iris, polygon, mouth, shifts, eyes: key => meta[key].eyes, info: key => key === 'body' ? torso : key === 'tail' ? pony : meta[key], stops: key => meta[key].stop };
 })();

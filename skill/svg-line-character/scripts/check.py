@@ -6,7 +6,8 @@ import xml.etree.ElementTree as ET
 import cv2, numpy as np
 sys.dont_write_bytecode = True
 import raster
-from draw import read, TALL
+from shapely.geometry import Polygon
+from draw import pupil_in, pupil_off, read, TALL
 from look import beside, save, load, BACK
 
 def svg(path):
@@ -19,12 +20,24 @@ def svg(path):
     if re.search(r'NaN|inf|undefined',t): bad.append('the SVG holds broken numbers')
     return bad
 
+def pupils(j, c):
+    """The pupils of the drawing against those of the picture, both found in the same way: a few pixels there change the look of a face and not the mean of the figure."""
+    bad = []
+    for e in j.get('eyes',[]):
+        x,y,w,h,_ = e['iris']; b = [int(x-w)-4,int(y-h)-4,int(x+w)+5,int(y+h)+5]; find = lambda v,off: pupil_in(v,e['iris'],Polygon(e['seen']).buffer(0),e['ring'],off); seen,mine = find(c,(0,0)),find(raster.paint(j,1.,b)[...,:3],b[:2])
+        if not seen: print(f'the pupil of the {e["name"]} eye cannot be told from the iris in the picture: compare it by eye'); continue
+        wrong = pupil_off(e['name'],mine,seen,e['iris'],j['scale'],j['at']) if mine else f'the drawing shows no pupil in the {e["name"]} eye'
+        if wrong: bad.append(wrong)
+        else: print(f'pupil of the {e["name"]} eye: {np.hypot(mine[0]-seen[0],mine[1]-seen[1])/j["scale"]:.1f} px from its place in the picture')
+    return bad
+
 def one(path, picture, out):
     j = json.load(open(path)); k = .25; c,m,_,_ = read(picture,standing=TALL/j['scale']) if abs(TALL/j['scale']-1)>1e-9 else read(picture); H,W = j['size'][1],j['size'][0]
     if (abs(c.shape[0]-H)>9 or abs(c.shape[1]-W)>9): sys.exit(f'{picture} gives {c.shape[1]} x {c.shape[0]}, the drawing is {W} x {H}: is this the picture it was made from?')
+    wrong = pupils(j,c)
     a = raster.paint(j,k,back=None); h,w = a.shape[:2]; c,m = cv2.resize(c,(w,h),interpolation=cv2.INTER_AREA),cv2.resize(m,(w,h),interpolation=cv2.INTER_AREA); mine = a[...,3].astype(np.float32)/255; soft = lambda v: cv2.GaussianBlur(v.astype(np.float32),(0,0),2.2); both = (m>.6)&(mine>.6)
     hole = cv2.morphologyEx(((m>.7)&(mine<.4)).astype(np.uint8),cv2.MORPH_OPEN,np.ones((2,2),np.uint8)); more = cv2.morphologyEx(((m<.3)&(mine>.6)).astype(np.uint8),cv2.MORPH_OPEN,np.ones((2,2),np.uint8)); L = lambda v: cv2.cvtColor(v,cv2.COLOR_BGR2LAB).astype(np.float32); d = np.linalg.norm(soft(L(c))-soft(L(a[...,:3])),axis=-1)*both+hole*90+more*60; n = sum(len(g['shapes']) for g in j['groups']); tiny = sum((q[4]-q[2])*(q[5]-q[3])<(9*j['unit'])**2 for g in j['groups'] for q in g['shapes'])
-    print(f'{j["name"]}: {n} shapes, {len({q[0] for g in j["groups"] for q in g["shapes"]})} colours, {tiny} tiny ones; mean colour difference {d[both].mean():.1f} (good: under 9); missing inside the figure {hole.sum()/m.sum()*100:.2f} %, too much outside {more.sum()/m.sum()*100:.2f} % (good: under 0.3 each)'); bad = svg(os.path.splitext(path)[0]+'.svg')
+    print(f'{j["name"]}: {n} shapes, {len({q[0] for g in j["groups"] for q in g["shapes"]})} colours, {tiny} tiny ones; mean colour difference {d[both].mean():.1f} (good: under 9); missing inside the figure {hole.sum()/m.sum()*100:.2f} %, too much outside {more.sum()/m.sum()*100:.2f} % (good: under 0.3 each)'); bad = svg(os.path.splitext(path)[0]+'.svg')+wrong
     for b in bad: print('PROBLEM:',b)
     q = int(max(24,h/22)); s = cv2.blur(d,(q,q)); rows = []; src = load(picture); x,y = j['at']; f = 1/(k*j['scale'])
     for i in range(6):

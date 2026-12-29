@@ -68,7 +68,7 @@ for step in read move keys; do python3 tools/procedural/film/build.py films/head
 python3 tools/procedural/film/gaze.py WORK/1 WORK/4 WORK/5 WORK/6 WORK/gaze.js
 ```
 
-Then every drawing is read again as even lines, flat colours and shadows (about 25 minutes):
+Then every drawing is read again as even lines, flat colours and shadows (about 35 minutes):
 
 ```bash
 cd tools/procedural/svg
@@ -77,10 +77,11 @@ for step in lids read colour parts; do python3 -B head.py $step WORK/out WORK/1 
 python3 -B torso.py WORK/out WORK/body.json
 python3 -B head.py pack WORK/out WORK/head.json WORK/head.raw WORK/body.json WORK/head.js
 python3 -B jaw.py WORK/head.js WORK/1 WORK/4 WORK/5 WORK/6 WORK/jaw.js
-python3 -B settle.py WORK/jaw.js ../../../web/sera/data/head.js WORK/settle
+python3 -B settle.py WORK/jaw.js WORK/settled.js WORK/settle
+python3 -B strands.py WORK/settled.js ../../../web/sera/gaze.js ../../../web/sera/data/head.js WORK/strands
 ```
 
-`WORK` must be an absolute path here. `jaw.py` draws the jaw as one line and gives the chin its shadow. `settle.py` fits the ways to the lines and makes the ponytail a layer of its own. Both run once on a fresh file.
+`WORK` must be an absolute path here. `jaw.py` draws the jaw as one line and gives the chin its shadow. `settle.py` fits the ways to the lines and makes the ponytail a layer of its own. `strands.py` takes the head off the clothes: it turns the front locks into curves, draws what they covered, and gives the neck two even sides (about 8 minutes on four cores). Each of the three runs once on a fresh file.
 
 Her voice, after every new `head.js` (needs `pocketsphinx`):
 

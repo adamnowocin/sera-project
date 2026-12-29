@@ -41,6 +41,9 @@ What went wrong while making Sera, why, and what helped. Sorted by topic, not by
 **She looked empty when she looked down.** The upper lid hangs lower there and covered the pupil.
 → The pupil keeps a smallest distance to the upper lid. If there is no room, the iris sinks behind the *lower* lid.
 
+**The pupil sat in the middle of the iris, and nobody noticed.** In the picture it lies lower and is smaller, because the upper lid covers a part of the iris. The skill always used the middle, and the mean colour difference of the whole figure cannot see 12 pixels in an eye.
+→ The pupil has its own setting. `draw.py` and `check.py` find it in the picture and in the finished drawing with the same measure, name the distance and print the value to use.
+
 **The far eye broke when her head was turned.** Its iris ran into the corner of the eye and lost its outline, and her eyes no longer looked in the same direction.
 → Each eye has its own reach, counted from the free space on each side. The near eye goes only a little further than the far one.
 
@@ -79,7 +82,22 @@ What went wrong while making Sera, why, and what helped. Sorted by topic, not by
 5. The speed does not change at a drawing: she leaves it in the direction she came from.
 
 **A still body with a turning head.** Bending the shoulders back did not work.
-→ One torso, and from each drawing only the head, the neck and the ponytail, through masks. The neck goes on below the collar.
+→ One torso, and from each drawing only the head, the neck and the ponytail, through masks. The neck goes on below the collar. The next entry took this further: the same clothes are used all the time.
+
+**Her hair changed her clothes when her head moved.** In a film frame a lock and the jacket behind it are one patch of lines. The lock was cut out together with bits of lapel and collar, and every drawing brought other bits. Pale marks, dark crumbs and skin-coloured spots flickered beside the locks.
+→ Clothes and head are drawn separately now:
+1. There is one set of clothes for all 119 drawings. It drifts a little with her head (half a pixel per degree), as in the film, where her body hardly moves.
+2. The front locks are no longer cut out of anything. Each side is three strands with smooth edges, fitted to all drawings with the same formula. The page draws them anew in every frame, and between two drawings it draws them from curves half way between. Nothing is swapped, so nothing jumps.
+3. What a lock used to cover is drawn in: cheek, jaw, neck, collar. The patch has to be one closed area with its whole outline. A patch made of scattered pixels leaves little teeth along the lines. Inside the patch each colour goes on a little under the ones on top of it, but not at its rim: there it would stick out by a pixel or two.
+4. The head ends exactly at the jaw line. Where a lock used to cover that line, it runs on as a curve of the same width until it is under the hair. Nothing of the old drawing stays outside it: crumbs of the old lock's outline and a sliver of cheek beside the hair are exactly the specks that flicker when she moves.
+5. The strands of one lock part only towards their tips. Further up they overlap, or skin shows between them.
+6. The neck is a layer of its own, skin between two even lines, from the jaw down behind the collar. Where the drawing of the head brings the first bit of such a line, the rest goes on from there, at the same width. The head ends in the row where the outline of the chin turns into the side of the neck. If it takes more of that side along, two lines run next to each other. The end of the collar goes behind the neck, because the neck is somewhere else in every drawing and the clothes are not.
+7. A lock begins further up, behind the head. Half way between two drawings head and lock can come apart by a pixel or two, and the background flashed in the crack. A strip of hair behind the head, 44 pixels up and 5 pixels narrower on each side, closes it and cannot be seen at rest. Gaps narrower than about 5.5 pixels are closed softly in the last drawing step with the darkest line next to them: fully up to 3 pixels, then less and less. A hard limit would switch specks on and off in motion. Lonely faint traces with nothing around them are dropped.
+8. On the outside of the hair everything above the lock stays as it was drawn. The rule that removes crumbs had shortened the thin curved ends of the small side locks. A thin part that grows out of the hair and ends in a point is not a crumb. Neither is an ear.
+9. Torn places that no rule repairs are drawn by hand: a few points per curve, one line width (`HAND` in `strands.py`, 23 drawings).
+10. Look for gaps in a mask in its shapes, not in its pixels. Filling a polygon on a bitmap also paints its rim, so a slit narrower than two pixels disappears there and still shines through on the page. Small holes in the outline of the head are closed in the polygon itself.
+11. Clothes that stay in place uncover things. In the film her shoulder hid the end of the ponytail; now it showed beside the shoulder, cut off by a straight line. Every strand of it ends in its own point now (`tip()`).
+12. The check is a sheet of close-ups of all 238 places where a lock begins, on pink. It shows holes in the cheek, leftovers of the collar in her hair, strands cut off flat and single thorns. A second sheet puts the old page above the new one, also for places the change was not meant to touch. That one showed teeth on her chin that nobody had looked for, and later the shortened side locks. At the end a script (`tools/procedural/svg/holes.cjs`) goes through all 129 ways in several positions and lists closed holes with background in them.
 
 ## Whole figure
 
@@ -144,6 +162,9 @@ What went wrong while making Sera, why, and what helped. Sorted by topic, not by
 
 **Green edges on hair, and entirely green flying strands.** Films keep colours at half the resolution of the brightness.
 → Take the edge from brightness and the colour from inside the strand.
+
+**Hairlines on the white collar in the exported SVG files.** A browser cuts every shape of a clipped group on its own, so the dark shapes below shine through along the edge of the clip.
+→ Masks instead of clips: the group is drawn whole and cut once.
 
 **A light rim along her skirt when she sat on the chair.** Her shadow on the seat no longer had the colour of wood.
 → Compare with a film frame of the empty chair in the same place.
